@@ -95,17 +95,6 @@ Main extension files:
 Supabase cloud sync files live in:
 
 - `supabase/`
-
-## Creating A Release
-
-To share a version with users:
-
-1. Zip the extension files.
-2. Do not include private files, exported personal cache files, tokens, or secrets.
-3. Create a GitHub release.
-4. Upload the ZIP to the release.
-5. Tell users to download and load it using `Load unpacked`.
-
 ## Privacy Notes
 
 Watchmark is designed to use only the data needed for tracking and syncing anime progress. Do not publish personal exported memory/cache JSON files, API tokens, or local test data in this repository.
