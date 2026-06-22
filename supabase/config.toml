@@ -1,0 +1,8 @@
+[functions.cloud-auth]
+verify_jwt = false
+
+[functions.cloud-sync]
+verify_jwt = false
+
+[functions.anime-schedule]
+verify_jwt = false

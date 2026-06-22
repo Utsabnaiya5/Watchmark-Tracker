@@ -1,0 +1,40 @@
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Dependencies/build output
+node_modules/
+dist/
+build/
+out/
+
+# Browser extension signing/private keys
+*.pem
+*.key
+*.p12
+
+# Local env/secrets
+.env
+.env.*
+*.local
+
+# Personal exported extension data
+cr-sync-memory-*.json
+watchmark-memory-*.json
+*memory*.json
+*cache*.json
+*token*.json
+
+# Supabase local runtime artifacts
+supabase/.branches/
+supabase/.temp/
+

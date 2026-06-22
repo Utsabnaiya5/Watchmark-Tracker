@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Watchmark: Tracker",
+  "version": "2.1.6",
+  "description": "This extension can effectively auto-track and sync users' watch history or watchlist directly to MAL and AniList.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "CR-Sync.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "webRequest",
+    "tabs",
+    "scripting",
+    "identity",
+    "alarms",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://*.crunchyroll.com/*",
+    "https://graphql.anilist.co/*",
+    "https://animeschedule.net/*",
+    "https://api.jikan.moe/*",
+    "https://api.myanimelist.net/*",
+    "https://myanimelist.net/*",
+    "https://yrmjmyvfxcecbnzmxhlo.supabase.co/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["*://*.crunchyroll.com/*"],
+      "js": ["content.js"]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
