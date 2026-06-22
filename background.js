@@ -1880,6 +1880,70 @@ function getAnimeScheduleUpcomingDelayFromRows(rows = [], nowUnix = Math.floor(D
     return delayRows[0] || null;
 }
 
+function isSameLocalCalendarDay(value, nowUnix = Math.floor(Date.now() / 1000)) {
+    const unix = getUnixTimestamp(value);
+    if (unix === null) return false;
+    return new Date(unix * 1000).toDateString() === new Date(nowUnix * 1000).toDateString();
+}
+
+function getAnimeScheduleFinalePreviewFromRows(rows = [], entry = null, mode = currentNewEpisodeAlertSource, nowUnix = Math.floor(Date.now() / 1000)) {
+    const usableRows = pickAnimeScheduleTimetableRows(rows, mode)
+        .map((row) => ({
+            row,
+            episodeNumber: getFiniteEpisodeNumber(row?.episodeNumber),
+            episodeAt: getUnixTimestamp(row?.episodeDate),
+            total: getFiniteEpisodeNumber(row?.episodes)
+        }))
+        .filter((item) => item.episodeNumber !== null && item.episodeAt !== null && isSameLocalCalendarDay(item.episodeAt, nowUnix))
+        .sort((a, b) => a.episodeAt - b.episodeAt || a.episodeNumber - b.episodeNumber);
+
+    const finale = usableRows.find((item) => item.total !== null && item.total > 1 && item.episodeNumber === item.total);
+    if (!finale) return null;
+
+    const status = String(finale.row?.status || entry?.anime_schedule_status || 'Ongoing');
+    return {
+        source: 'anime_schedule_finale_preview',
+        status,
+        total: finale.total,
+        nextAt: finale.episodeAt,
+        nextEpisode: finale.episodeNumber,
+        latestAiredEpisode: finale.episodeAt <= nowUnix ? finale.episodeNumber : null,
+        latestAiredAt: finale.episodeAt <= nowUnix ? finale.episodeAt : null,
+        label: formatJstScheduleLabel(finale.episodeAt, true) || formatBroadcastTime(finale.episodeAt),
+        row: finale.row
+    };
+}
+
+function applyAnimeScheduleFinalePreviewState(entry, state, nowUnix = Math.floor(Date.now() / 1000)) {
+    if (!entry || !state) return false;
+    const total = getFiniteEpisodeNumber(state.total);
+    const nextEpisode = getFiniteEpisodeNumber(state.nextEpisode);
+    const nextAt = getUnixTimestamp(state.nextAt);
+    if (total === null || total <= 1 || nextEpisode !== total || nextAt === null) return false;
+
+    entry.total_eps = total;
+    entry.next_airing_time = nextAt;
+    entry.anime_schedule_status = state.status || entry.anime_schedule_status || null;
+    entry.anime_schedule_next_episode = nextEpisode;
+    entry.anime_schedule_latest_aired_episode = state.latestAiredEpisode ?? entry.anime_schedule_latest_aired_episode ?? null;
+    entry.anime_schedule_latest_aired_at = state.latestAiredAt ?? entry.anime_schedule_latest_aired_at ?? null;
+    entry.broadcast = state.label || entry.broadcast || null;
+    entry.broadcast_source = 'anime_schedule';
+
+    if (isPastReleaseBuffer(nextAt, nowUnix)) {
+        entry.available_eps = total;
+        entry.airing = false;
+        entry.has_new_ep = false;
+        entry.new_ep_count = 0;
+        entry.is_delayed = false;
+        entry.anime_schedule_latest_aired_episode = nextEpisode;
+        entry.anime_schedule_latest_aired_at = nextAt;
+        updateRecentlyFinishedAiringState(entry, nextAt, nowUnix);
+        clearFutureBroadcastState(entry);
+    }
+    return true;
+}
+
 async function fetchAnimeScheduleDelayPrecheckRows() {
     const now = new Date();
     const nextWeek = new Date(now.getTime() + (7 * 24 * 60 * 60 * 1000));
@@ -1893,7 +1957,7 @@ async function fetchAnimeScheduleDelayPrecheckRows() {
                 if (key.trim()) rowMap.set(key, row);
             }
         } catch (error) {
-            console.warn("AnimeSchedule delay precheck timetable skipped:", error?.message || error);
+            console.warn("AnimeSchedule timetable precheck skipped:", error?.message || error);
         }
     }
 
@@ -1921,7 +1985,32 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
 
         const upcomingDelay = getAnimeScheduleUpcomingDelayFromRows(matchedRows, nowUnix);
         const hadStoredDelay = hasStoredAnimeScheduleDelay(entry);
-        if (!upcomingDelay && !hadStoredDelay) continue;
+        let finalePreview = getAnimeScheduleFinalePreviewFromRows(matchedRows, entry, currentNewEpisodeAlertSource, nowUnix);
+        const needsFinaleFallback = matchedRows.some((row) => (
+            isSameLocalCalendarDay(row?.episodeDate, nowUnix)
+            && (
+                getFiniteEpisodeNumber(row?.episodeNumber) === null
+                || getFiniteEpisodeNumber(row?.episodes) === null
+            )
+        ));
+        if (!finalePreview && needsFinaleFallback) {
+            try {
+                const releasePageState = await fetchAnimeScheduleReleaseTimeState(entry, currentNewEpisodeAlertSource);
+                const total = getFiniteEpisodeNumber(releasePageState?.total);
+                const nextEpisode = getFiniteEpisodeNumber(releasePageState?.nextEpisode);
+                if (
+                    total !== null
+                    && total > 1
+                    && nextEpisode === total
+                    && isSameLocalCalendarDay(releasePageState?.nextAt, nowUnix)
+                ) {
+                    finalePreview = releasePageState;
+                }
+            } catch (error) {
+                console.warn("AnimeSchedule finale release-page fallback skipped:", entry.title || seriesId, error?.message || error);
+            }
+        }
+        if (!upcomingDelay && !hadStoredDelay && !finalePreview) continue;
         const storedDelayedUntil = getUnixTimestamp(entry.anime_schedule_delayed_until);
         if (
             upcomingDelay
@@ -1930,12 +2019,16 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
             && upcomingDelay.delayedUntil === storedDelayedUntil
             && entry.anime_schedule_delay_text
             && entry.anime_schedule_delay_kind
+            && !finalePreview
         ) {
             continue;
         }
 
         checked++;
         try {
+            if (finalePreview && applyAnimeScheduleFinalePreviewState(entry, finalePreview)) {
+                updated++;
+            }
             const anime = await fetchAnimeScheduleAnime(entry);
             const state = getAnimeScheduleAiringState(anime, entry);
             if (state?.isDelayed) {
@@ -1951,7 +2044,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
                 updated++;
             }
         } catch (error) {
-            console.warn("AnimeSchedule delay precheck item skipped:", entry.title || seriesId, error?.message || error);
+            console.warn("AnimeSchedule timetable precheck item skipped:", entry.title || seriesId, error?.message || error);
         }
     }
 
@@ -1959,7 +2052,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
         await new Promise((resolve) => chrome.storage.local.set({ syncMemory: memory }, resolve));
     }
     if (checked > 0) {
-        console.log('[AnimeSchedule Delay Precheck]', { checked, updated, rows: rows.length });
+        console.log('[AnimeSchedule Timetable Precheck]', { checked, updated, rows: rows.length });
     }
     return { checked, updated };
 }
