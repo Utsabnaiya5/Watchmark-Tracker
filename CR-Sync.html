@@ -778,8 +778,8 @@
         .btn:hover { background: var(--btn-hover-bg); border-color: var(--cr-orange); color: var(--cr-orange); transform: translateY(-3px) scale(1.02); box-shadow: 0 6px 15px rgba(244, 117, 33, 0.15); }
         .btn:active, .btn-back:active, .btn-override:active, .ep-save-btn:active, #override-btn-title:active, #override-btn-id:active { outline: 3px solid rgba(244, 117, 33, 0.6); outline-offset: 0px; box-shadow: 0 0 15px rgba(244, 117, 33, 0.6); transition: 0s; }
         .btn:focus, .btn-back:focus, .btn-override:focus, .ep-save-btn:focus, #override-btn-title:focus, #override-btn-id:focus { outline: 6px solid transparent; outline-offset: 8px; box-shadow: 0 0 0 transparent; transition: all 0.8s ease-out; }
-        .seasonal-menu-strip { display: flex; justify-content: flex-start; margin: -3px -4px 7px 0; padding: 0; max-width: 100%; overflow: hidden; }
-        .seasonal-open-btn { max-width: 245px; width: 100%; border: 1px solid rgba(244, 117, 33, 0.18); background: linear-gradient(90deg, rgba(244,117,33,0.08), rgba(2,169,255,0.1), rgba(244,117,33,0.08)); background-size: 220% 100%; color: var(--text-main); border-radius: 7px; padding: 5px 8px; font-size: 10px; font-weight: 900; letter-spacing: 0; cursor: pointer; display: flex; align-items: center; justify-content: flex-start; gap: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02); transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; animation: seasonalRibbonSweep 5s linear infinite; white-space: nowrap; overflow: hidden; }
+        .seasonal-menu-strip { display: flex; justify-content: flex-start; margin: -5px 0 13px -10px; padding: 0; max-width: 100%; overflow: hidden; }
+        .seasonal-open-btn { max-width: 305px; width: 100%; border: 1px solid rgba(244, 117, 33, 0.18); background: linear-gradient(90deg, rgba(244,117,33,0.08), rgba(2,169,255,0.1), rgba(244,117,33,0.08)); background-size: 220% 100%; color: var(--text-main); border-radius: 7px; padding: 6px 9px; font-size: 10px; font-weight: 900; letter-spacing: 0; cursor: pointer; display: flex; align-items: center; justify-content: flex-start; gap: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02); transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease; animation: seasonalRibbonSweep 5s linear infinite; white-space: nowrap; overflow: hidden; }
         .seasonal-open-btn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cr-orange); box-shadow: 0 0 10px rgba(244,117,33,0.8); flex: 0 0 6px; }
         .seasonal-open-btn::after { content: "Check upcoming"; margin-left: auto; color: var(--text-muted); font-size: 9px; font-weight: 800; white-space: nowrap; }
         .seasonal-open-btn:hover { transform: translateY(-1px); border-color: rgba(244,117,33,0.42); box-shadow: 0 8px 18px rgba(244,117,33,0.12); }
@@ -1946,6 +1946,9 @@
         </div>
 
         <div id="screen-menu" class="screen active">
+            <div class="seasonal-menu-strip">
+                <button class="seasonal-open-btn" id="btn-seasonal-lineup" type="button">Season Lineup</button>
+            </div>
             <div class="toggle-container">
                 <div><div style="font-size: 14px; font-weight: 700;">Auto-Sync</div><div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Updates while an episode is open and playing</div></div>
                 <label class="auto-switch">
@@ -1963,9 +1966,6 @@
                 <button class="btn" id="btn-history" data-action="history"><div class="row-accent"></div><span>Sync Watch History</span> <span>→</span></button>
                 <button class="btn" id="btn-watchlist" data-action="watchlist"><div class="row-accent"></div><span>Sync Watchlist</span> <span>→</span></button>
                 <button class="btn" id="btn-add-entry" data-action="add"><div class="row-accent"></div><span>Add New Entry</span> <span>→</span></button>
-            </div>
-            <div class="seasonal-menu-strip">
-                <button class="seasonal-open-btn" id="btn-seasonal-lineup" type="button">Season Lineup</button>
             </div>
             <div class="live-tracking-container" id="live-tracking-container">
                 <div id="live-scanning-status" style="font-size: 11px; font-weight: bold; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
