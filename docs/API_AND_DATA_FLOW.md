@@ -596,6 +596,12 @@ route before title fallback.
 Dub rows should not decide the Japanese or normal sub finale when a preferred
 row exists.
 
+In Crunchyroll alert mode, timetable state enriches the Crunchyroll result but
+must not reduce confirmed Crunchyroll availability. When both sources provide
+an available episode count, use the greater local episode count after applying
+the stored offset. AnimeSchedule remains authoritative for its own delay and
+finale evidence.
+
 ### Delay Interpretation
 
 Active delay requires future evidence:

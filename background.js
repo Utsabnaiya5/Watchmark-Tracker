@@ -2659,7 +2659,6 @@ async function crossCheckAnimeScheduleStateWithAniList(entry, state) {
 function applyAnimeScheduleState(entry, state, progressCandidates = null) {
     if (!entry || !state) return false;
     if (state.total !== null) entry.total_eps = state.total;
-    entry.available_eps = state.available;
     entry.next_airing_time = state.nextAt;
     entry.airing = Boolean(state.airing);
     entry.is_delayed = Boolean(state.isDelayed);
@@ -2675,6 +2674,16 @@ function applyAnimeScheduleState(entry, state, progressCandidates = null) {
     entry.broadcast_source = 'anime_schedule';
     const alertSource = state.modeSource || 'anime_schedule';
     const timingSource = alertSource === 'crunchyroll' ? 'crunchyroll' : 'japanese';
+    const scheduleAvailable = getFiniteEpisodeNumber(state.available);
+    const preserveCrunchyrollAvailability = currentNewEpisodeAlertSource === 'crunchyroll'
+        || alertSource === 'crunchyroll';
+    const crunchyrollAvailable = preserveCrunchyrollAvailability
+        ? getLocalCrunchyrollEpisode(entry)
+        : null;
+    const effectiveAvailable = scheduleAvailable !== null && crunchyrollAvailable !== null
+        ? Math.max(scheduleAvailable, crunchyrollAvailable)
+        : (crunchyrollAvailable ?? scheduleAvailable);
+    entry.available_eps = effectiveAvailable;
 
     if (state.isDelayed) {
         entry.has_new_ep = false;
@@ -2692,11 +2701,11 @@ function applyAnimeScheduleState(entry, state, progressCandidates = null) {
         return true;
     }
 
-    if (state.available !== null && state.available !== undefined) {
-        setNewEpisodeState(entry, state.available, progressCandidates, alertSource);
+    if (effectiveAvailable !== null) {
+        setNewEpisodeState(entry, effectiveAvailable, progressCandidates, alertSource);
     }
     if (state.nextAt) {
-        updateReleaseTiming(entry, timingSource, state.available, (state.nextAt - DEFAULT_RELEASE_INTERVAL_SECONDS), state.nextAt);
+        updateReleaseTiming(entry, timingSource, effectiveAvailable, (state.nextAt - DEFAULT_RELEASE_INTERVAL_SECONDS), state.nextAt);
     }
     return true;
 }
@@ -9652,6 +9661,35 @@ if (request.action === "start_sync") {
                     title: mem?.title || request.series_id,
                     details: `${request.status}${request.eps !== undefined ? ` - episodes ${request.eps}` : ""}`
                 });
+                if (mem) {
+                    const updatedBasePill = mem.manual_added
+                        ? buildManualPill(request.series_id, { ...mem, action: "Updated" })
+                        : {
+                            ...mem,
+                            series_id: request.series_id,
+                            action: "Updated",
+                            is_new: false,
+                            is_airing: isAiringEntry(mem),
+                            has_new_ep: mem.has_new_ep,
+                            new_ep_count: mem.new_ep_count || 0,
+                            new_ep_count_source: mem.new_ep_count_source || null,
+                            is_delayed: mem.is_delayed
+                        };
+                    const updatedPill = mem.manual_added
+                        ? updatedBasePill
+                        : attachCrunchyrollGroup(
+                            updatedBasePill,
+                            mem.cr_series_id,
+                            mem.title,
+                            mem.cr_season_sequence
+                        );
+                    const existingIdx = syncSessionState.feed.findIndex((item) => item.series_id === request.series_id);
+                    if (existingIdx >= 0) syncSessionState.feed[existingIdx] = updatedPill;
+                    else syncSessionState.feed.push(updatedPill);
+                    broadcastToPopup("PILL_UPDATE", { stats: syncSessionState.stats, pill: updatedPill });
+                    sendResponse({ success: true, pill: updatedPill });
+                    return;
+                }
                 sendResponse({ success: true });
             })
             .catch(async (e) => {

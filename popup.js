@@ -4240,7 +4240,6 @@ function isPillActuallyCompleted(pillData) {
     const total = getFiniteEpisodeNumber(pillData.total_eps);
     const watched = getFiniteEpisodeNumber(pillData.eps);
     if (total !== null && watched !== null && watched < total) return false;
-    if (pillData.is_airing || pillData.airing || pillData.has_new_ep) return false;
     return true;
 }
 
@@ -4262,7 +4261,7 @@ function evaluateFinaleRibbon(pillData) {
     const noRibbon = (reason = 'not_eligible', extra = {}) => ({ text: '', reason, extra });
     const showRibbon = (reason, extra = {}) => ({ text: 'FINALE TODAY', reason, extra });
 
-    if (!pillData || pillData.is_sequel_hint || pillData.manual_added) return noRibbon();
+    if (!pillData || pillData.is_sequel_hint || pillData.manual_added || isPillActuallyCompleted(pillData)) return noRibbon();
     if (pillData.is_delayed) return noRibbon('blocked_by_delay');
     const format = String(pillData.format || '').toUpperCase();
     if (format === 'MOVIE' || format === 'OVA' || format === 'OAD' || format === 'SPECIAL') {
@@ -4733,7 +4732,7 @@ function appendPill(pillData, skipAnim = false) {
     pill.id = `pill-${pillData.series_id}`; 
     
     const pillActuallyCompleted = isPillActuallyCompleted(pillData);
-    let isNew = (!pillData.manual_added && pillData.has_new_ep) ? "true" : "false";
+    let isNew = (!pillActuallyCompleted && !pillData.manual_added && pillData.has_new_ep) ? "true" : "false";
     let isCompleted = pillActuallyCompleted ? "true" : "false";
     pill.setAttribute('data-new', isNew);
     pill.setAttribute('data-completed', isCompleted);
@@ -4809,9 +4808,9 @@ function appendPill(pillData, skipAnim = false) {
         </button>
     ` : '';
     
-    if (shouldShowDelayState(pillData)) {
+    if (!pillActuallyCompleted && shouldShowDelayState(pillData)) {
          newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #ff5e5e; border: 1px solid #ff5e5e; box-shadow: 0 4px 10px rgba(255, 94, 94, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${escapeHtml(getDelayBadgeText(pillData))}</span>`;
-    } else if (pillData.has_new_ep) {
+    } else if (!pillActuallyCompleted && pillData.has_new_ep) {
          newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #e6c200; border: 1px solid #e6c200; box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${getNewEpisodeBadgeText(pillData)}</span>`;
     }
 
@@ -4845,7 +4844,7 @@ function appendPill(pillData, skipAnim = false) {
             <div class="pill-tags">
                 <span class="tag ${statusClass}">${statusText}</span>
                 <span class="tag eps">EP ${pillData.eps} / ${pillData.total_eps || '?'}</span>
-                ${pillData.recently_finished_airing ? `<span class="tag recently_finished_airing">RECENTLY FINISHED AIRING</span>` : (pillData.is_airing ? `<span class="tag airing">AIRING</span>` : '')}
+                ${!pillActuallyCompleted && pillData.recently_finished_airing ? `<span class="tag recently_finished_airing">RECENTLY FINISHED AIRING</span>` : (!pillActuallyCompleted && pillData.is_airing ? `<span class="tag airing">AIRING</span>` : '')}
                 ${pillFormat === 'OVA' || pillFormat === 'OAD' ? `<span class="tag optional">OVA</span>` : ''}
                 ${pillFormat === 'SPECIAL' ? `<span class="tag optional">SPECIAL</span>` : ''}
                 ${pillFormat === 'MOVIE' ? `<span class="tag story_movie">MOVIE</span>` : ''}
