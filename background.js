@@ -1622,6 +1622,18 @@ function finalizeCompletedReleaseState(entry) {
     return false;
 }
 
+function normalizeCompletedUserStatus(entry) {
+    if (!entry || entry.status === 'select') return false;
+    const total = getFiniteEpisodeNumber(entry.total_eps);
+    const watched = getFiniteEpisodeNumber(entry.eps);
+    if (total === null || total <= 0 || watched === null || watched < total) return false;
+
+    const changed = entry.status !== 'completed' || watched !== total;
+    entry.eps = total;
+    entry.status = 'completed';
+    return changed;
+}
+
 function finalizeDueFinalEpisodeState(entry, nowUnix = Math.floor(Date.now() / 1000)) {
     if (!entry) return false;
     if (finalizeCompletedReleaseState(entry)) return true;
@@ -5467,6 +5479,7 @@ function hasUserRating(entry) {
 }
 
 function buildStoredPill(seriesId, entry, action = "Needs Rating") {
+    normalizeCompletedUserStatus(entry);
     normalizeStaleDelayState(entry);
     finalizeCompletedReleaseState(entry);
     return applyModeSpecificPillState({ ...entry, series_id: seriesId, action, is_new: false, is_airing: isAiringEntry(entry), has_new_ep: entry.has_new_ep, new_ep_count: entry.new_ep_count || 0, new_ep_count_source: entry.new_ep_count_source || null, is_delayed: entry.is_delayed });
@@ -6669,13 +6682,15 @@ async function startQueueWorker(options = {}) {
         broadcastToPopup("SYNC_LOG", { text: `Processing: ${task.rawSeries}...` });
 
         let mem = syncMemory[baseSeriesId];
-        let expectedStatus = (mem && mem.status_locked) ? mem.status : finalStatus;
         if (mem) {
-            if (applyCrunchyrollTaskIdentity(mem, task)) {
+            const identityChanged = applyCrunchyrollTaskIdentity(mem, task);
+            const completionChanged = normalizeCompletedUserStatus(mem);
+            if (identityChanged || completionChanged) {
                 syncMemory[baseSeriesId] = mem;
                 chrome.storage.local.set({ syncMemory: syncMemory });
             }
         }
+        let expectedStatus = (mem && mem.status_locked) ? mem.status : finalStatus;
 
         if (task.source === 'History' && mem && Number.isFinite(Number(mem.cr_eps)) && Number(mem.cr_eps) > crWatched) {
             stats.skipped++;
@@ -7059,21 +7074,18 @@ async function startQueueWorker(options = {}) {
         let isAiringShow = animeData.status === "RELEASING" || animeData.status === "Currently Airing" || animeData.airing;
         
         const finalTotal = getFiniteEpisodeNumber(animeData.total_eps);
-        const lockedCompletedButStillAiring = animeData.status_locked
-            && animeData.status === "completed"
-            && (isAiringShow || finalTotal === null || Number(finalWatched) < finalTotal);
+        const reachedKnownTotal = finalTotal !== null && Number(finalWatched) >= finalTotal;
 
-        if (animeData.status_locked && !lockedCompletedButStillAiring) {
+        if (reachedKnownTotal) {
+            finalWatched = finalTotal;
+            finalStatus = "completed";
+        } else if (animeData.status_locked) {
             finalStatus = animeData.status;
-        } else {
-            if (finalStatus === "completed" && (isAiringShow || !animeData.total_eps || finalWatched < animeData.total_eps)) {
-                finalStatus = "watching";
-            } else if (animeData.total_eps && finalWatched >= animeData.total_eps && !isAiringShow) {
-                finalStatus = "completed";
-            }
+        } else if (finalStatus === "completed") {
+            finalStatus = "watching";
         }
 
-        if (completedAccountReplay && finalStatus !== 'completed') {
+        if (!reachedKnownTotal && completedAccountReplay && finalStatus !== 'completed') {
             finalStatus = 'rewatching';
         }
 
@@ -9691,26 +9703,28 @@ if (request.action === "start_sync") {
                 else { mem.needs_offset_calc = true; }
                 mem.eps = request.eps;
             }
+            normalizeCompletedUserStatus(mem);
             syncMemory[request.series_id] = mem;
             chrome.storage.local.set({ syncMemory: syncMemory });
         }
 
+        const effectiveStatus = mem?.status || request.status;
         if (activeTrackingState.seriesId === request.series_id || activeTrackingState.seriesId === `${request.series_id}_OVA`) {
             if (request.eps !== undefined) activeTrackingState.eps = request.eps;
             if (activeTrackingState.animeData) {
                 if (request.eps !== undefined) activeTrackingState.animeData.eps = request.eps;
-                activeTrackingState.animeData.status = request.status;
+                activeTrackingState.animeData.status = effectiveStatus;
             }
         }
 
-        pushSyncUpdate(request.anilist_id, request.mal_id, request.eps, request.status, null)
+        pushSyncUpdate(request.anilist_id, request.mal_id, request.eps, effectiveStatus, null)
             .then(async () => {
                 await addAuditLogEntry({
                     type: "success",
                     action: "Status edited",
                     target: "MAL / AniList",
                     title: mem?.title || request.series_id,
-                    details: `${request.status}${request.eps !== undefined ? ` - episodes ${request.eps}` : ""}`
+                    details: `${effectiveStatus}${request.eps !== undefined ? ` - episodes ${request.eps}` : ""}`
                 });
                 if (mem) {
                     const updatedBasePill = mem.manual_added

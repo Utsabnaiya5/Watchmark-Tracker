@@ -172,6 +172,12 @@ the Crunchyroll release lookup runs. Crunchyroll-mode logic must still check a
 candidate final episode when watched progress is exactly `total - 1`. If the
 user is further behind, do not show the finale as a new-release alert.
 
+When normalized progress reaches a trusted total (`12/12`, for example), local
+status resolves to `completed`. This takes precedence over stale
+watching/rewatching account state and over airing metadata. A manual Completed
+lock also remains authoritative; rewatching only remains active while progress
+is below the known total.
+
 ### Season Metadata
 
 ```http
