@@ -167,6 +167,11 @@ flag from the previous episode while changing the panel to the newly released
 episode. Normalize watched progress to `episode - 1`; otherwise a newly
 released finale is incorrectly stored as already watched and loses `NEW EP`.
 
+On finale day, AniList or AnimeSchedule may report the title as finished before
+the Crunchyroll release lookup runs. Crunchyroll-mode logic must still check a
+candidate final episode when watched progress is exactly `total - 1`. If the
+user is further behind, do not show the finale as a new-release alert.
+
 ### Season Metadata
 
 ```http

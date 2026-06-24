@@ -3149,6 +3149,17 @@ function shouldKeepKnownBroadcastAlert(animeData, currentAbs, fallbackEntry = nu
     return Boolean(source.has_new_ep);
 }
 
+function isCaughtUpForCrunchyrollFinale(entry, latestEpisode, watchedProgress = null) {
+    if (currentNewEpisodeAlertSource !== 'crunchyroll' || !entry) return false;
+    const total = getFiniteEpisodeNumber(entry.total_eps);
+    const localLatest = getLocalCrunchyrollEpisode(entry, latestEpisode);
+    const watched = getFiniteEpisodeNumber(watchedProgress) ?? getFiniteEpisodeNumber(entry.eps);
+    return total !== null
+        && total > 1
+        && localLatest === total
+        && watched === total - 1;
+}
+
 function carryKnownBroadcastAlertState(target, source) {
     if (!target || !source) return;
     if (source.available_eps !== undefined) target.available_eps = source.available_eps;
@@ -6724,7 +6735,10 @@ async function startQueueWorker(options = {}) {
             }
             const newEpisodeProgressCandidates = buildNewEpisodeProgressCandidates(mem, currentAbs, task.progress.currentAbs, crWatched);
 
-            if (mem.airing || mem.status === "RELEASING") {
+            const finaleLatest = getCrunchyrollLatestEpisode(baseSeriesId, mem)?.episodeNumber
+                ?? task.crLatestEpisode;
+            const shouldCheckCrunchyrollFinale = isCaughtUpForCrunchyrollFinale(mem, finaleLatest, currentAbs);
+            if (mem.airing || mem.status === "RELEASING" || shouldCheckCrunchyrollFinale) {
                 if (applyCrunchyrollNewEpisodeAlert(baseSeriesId, mem, currentAbs, mem, newEpisodeProgressCandidates, { episodeNumber: task.crLatestEpisode, lastPublic: task.crLatestPublicAt })) {
                     if (currentNewEpisodeAlertSource === 'crunchyroll') {
                         const animeScheduleState = await maybeFetchAnimeScheduleState(mem, mem);
@@ -7089,7 +7103,10 @@ async function startQueueWorker(options = {}) {
             let didSilentFetch = false; 
             let wasDelayed = false; 
             
-            if (animeData.airing || animeData.status === "RELEASING") {
+            const finaleLatest = getCrunchyrollLatestEpisode(seriesId, animeData)?.episodeNumber
+                ?? task.crLatestEpisode;
+            const shouldCheckCrunchyrollFinale = isCaughtUpForCrunchyrollFinale(animeData, finaleLatest, currentAbs);
+            if (animeData.airing || animeData.status === "RELEASING" || shouldCheckCrunchyrollFinale) {
                 if (applyCrunchyrollNewEpisodeAlert(seriesId, animeData, currentAbs, previousEntry, newEpisodeProgressCandidates, { episodeNumber: task.crLatestEpisode, lastPublic: task.crLatestPublicAt })) {
                     if (currentNewEpisodeAlertSource === 'crunchyroll') {
                         const animeScheduleState = await maybeFetchAnimeScheduleState(animeData, previousEntry || animeData);
@@ -7225,8 +7242,14 @@ async function startQueueWorker(options = {}) {
                 syncSessionState.stats = stats;
 
                 let isAiring = animeData.status === "RELEASING" || animeData.status === "Currently Airing" || animeData.airing;
-                if (isAiring && currentNewEpisodeAlertSource === 'crunchyroll') {
-                    const taskCrLatestEpisode = getFiniteEpisodeNumber(task.crLatestEpisode);
+                const taskCrLatestEpisode = getFiniteEpisodeNumber(task.crLatestEpisode);
+                const indexedCrLatestEpisode = getFiniteEpisodeNumber(getCrunchyrollLatestEpisode(seriesId, animeData)?.episodeNumber);
+                const shouldCheckCrunchyrollFinale = isCaughtUpForCrunchyrollFinale(
+                    animeData,
+                    indexedCrLatestEpisode ?? taskCrLatestEpisode,
+                    finalWatched
+                );
+                if ((isAiring || shouldCheckCrunchyrollFinale) && currentNewEpisodeAlertSource === 'crunchyroll') {
                     const crLatest = getCrunchyrollLatestEpisode(seriesId, animeData) || (taskCrLatestEpisode !== null ? { episodeNumber: taskCrLatestEpisode, lastPublic: task.crLatestPublicAt || null } : null);
                     if (Number.isFinite(crLatest?.episodeNumber)) {
                         setNewEpisodeState(animeData, crLatest.episodeNumber, newEpisodeProgressCandidates, 'crunchyroll');
@@ -7331,7 +7354,8 @@ async function startQueueWorker(options = {}) {
                 ? (getCrunchyrollLatestEpisode(seriesId, animeData) || (taskCrLatestEpisode !== null ? { episodeNumber: taskCrLatestEpisode, lastPublic: task.crLatestPublicAt || null } : null))
                 : null;
             const isPreservingKnownBroadcastAlert = currentNewEpisodeAlertSource === 'crunchyroll' && !Number.isFinite(crLatest?.episodeNumber) && previousEntry;
-            if (isAiring) {
+            const shouldCheckCrunchyrollFinale = isCaughtUpForCrunchyrollFinale(animeData, crLatest?.episodeNumber, finalWatched);
+            if (isAiring || shouldCheckCrunchyrollFinale) {
                 if (currentNewEpisodeAlertSource === 'crunchyroll') {
                     if (Number.isFinite(crLatest?.episodeNumber)) {
                         setNewEpisodeState(animeData, crLatest.episodeNumber, newEpisodeProgressCandidates, 'crunchyroll');
