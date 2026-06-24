@@ -589,18 +589,24 @@ route before title fallback.
 
 `pickAnimeScheduleTimetableRows()`:
 
-- Crunchyroll alert mode: prefer `sub`, then `raw`
-- Japanese alert mode: prefer `raw`
-- Final fallback: any non-`dub` row
+- Crunchyroll alert mode: use only `sub`
+- Japanese alert mode: use only `raw`
 
-Dub rows should not decide the Japanese or normal sub finale when a preferred
-row exists.
+Do not substitute `raw` timing into Crunchyroll mode or `sub` timing into
+Japanese mode. If the required row is absent, retain existing schedule data
+rather than displaying the wrong broadcast time. Dub rows do not decide either
+mode's normal schedule or finale.
 
 In Crunchyroll alert mode, timetable state enriches the Crunchyroll result but
 must not reduce confirmed Crunchyroll availability. When both sources provide
 an available episode count, use the greater local episode count after applying
 the stored offset. AnimeSchedule remains authoritative for its own delay and
-finale evidence.
+finale evidence. It must not create or clear `NEW EP` in Crunchyroll mode:
+`raw` rows drive Japanese-mode availability, `sub` rows drive Crunchyroll-mode
+schedule display, and Crunchyroll release APIs alone own the Crunchyroll-mode
+new-episode badge. In Crunchyroll mode, do not mark the release finished merely
+because the Japanese/raw source is finished; wait until Crunchyroll confirms
+the local final episode.
 
 ### Delay Interpretation
 

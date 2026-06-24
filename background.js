@@ -1561,6 +1561,7 @@ function finalizeCompletedReleaseState(entry) {
     const total = getFiniteEpisodeNumber(entry.total_eps);
     const available = getLocalAvailableEpisode(entry);
     const latestCr = getLocalCrunchyrollEpisode(entry);
+    const watched = getFiniteEpisodeNumber(entry.eps);
     const statusSource = String(entry.status_source || entry.media_status || entry.status || '').toUpperCase();
     const nowUnix = Math.floor(Date.now() / 1000);
     const expectedCompletionAt = getExpectedReleaseTime(entry, currentNewEpisodeAlertSource)
@@ -1589,17 +1590,31 @@ function finalizeCompletedReleaseState(entry) {
         return false;
     }
 
-    if (isActuallyFinishedStatus(statusSource) || allEpisodesKnownReleased) {
+    const releaseFinished = currentNewEpisodeAlertSource === 'crunchyroll'
+        ? allEpisodesKnownReleased
+        : (isActuallyFinishedStatus(statusSource) || allEpisodesKnownReleased);
+    if (releaseFinished) {
         if (wasTrackedAsAiring && expectedCompletionAt && isPastReleaseBuffer(expectedCompletionAt, nowUnix)) {
             updateRecentlyFinishedAiringState(entry, expectedCompletionAt, nowUnix);
         } else {
             updateRecentlyFinishedAiringState(entry, null, nowUnix);
         }
         entry.airing = false;
-        entry.has_new_ep = false;
-        entry.new_ep_count = 0;
         entry.is_delayed = false;
         clearFutureBroadcastState(entry);
+        const trustedLatest = currentNewEpisodeAlertSource === 'crunchyroll'
+            ? latestCr
+            : (available !== null && latestCr !== null ? Math.max(available, latestCr) : (available ?? latestCr));
+        if (trustedLatest !== null) {
+            setNewEpisodeState(
+                entry,
+                trustedLatest,
+                [watched],
+                currentNewEpisodeAlertSource === 'crunchyroll' ? 'crunchyroll' : 'anime_schedule'
+            );
+        } else if (entry.status === 'completed') {
+            clearNewEpisodeState(entry, currentNewEpisodeAlertSource);
+        }
         return true;
     }
 
@@ -2190,9 +2205,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
 
 function getAnimeScheduleReleaseTimeStateFromRows(entry, releaseTimes = [], anime = null, mode = currentNewEpisodeAlertSource, nowUnix = Math.floor(Date.now() / 1000)) {
     const preferredAirType = mode === 'crunchyroll' ? 'sub' : 'raw';
-    const preferred = releaseTimes.find((row) => String(row?.airType || '').toLowerCase() === preferredAirType)
-        || (mode === 'crunchyroll' ? releaseTimes.find((row) => String(row?.airType || '').toLowerCase() === 'raw') : null)
-        || releaseTimes.find((row) => String(row?.airType || '').toLowerCase() !== 'dub');
+    const preferred = releaseTimes.find((row) => String(row?.airType || '').toLowerCase() === preferredAirType);
     if (!preferred) return null;
 
     const nextAt = getUnixTimestamp(preferred.episodeDate);
@@ -2312,15 +2325,7 @@ async function fetchAnimeScheduleTimetableIndex(date = new Date()) {
 
 function pickAnimeScheduleTimetableRows(rows = [], mode = currentNewEpisodeAlertSource) {
     const preferredAirType = mode === 'crunchyroll' ? 'sub' : 'raw';
-    const preferred = rows.filter((row) => String(row?.airType || '').toLowerCase() === preferredAirType);
-    if (preferred.length > 0) return preferred;
-
-    if (mode === 'crunchyroll') {
-        const raw = rows.filter((row) => String(row?.airType || '').toLowerCase() === 'raw');
-        if (raw.length > 0) return raw;
-    }
-
-    return rows.filter((row) => String(row?.airType || '').toLowerCase() !== 'dub');
+    return rows.filter((row) => String(row?.airType || '').toLowerCase() === preferredAirType);
 }
 
 function getAnimeScheduleTimetableStateFromRows(entry, rows = [], mode = currentNewEpisodeAlertSource, nowUnix = Math.floor(Date.now() / 1000)) {
@@ -2658,9 +2663,11 @@ async function crossCheckAnimeScheduleStateWithAniList(entry, state) {
 
 function applyAnimeScheduleState(entry, state, progressCandidates = null) {
     if (!entry || !state) return false;
+    const crunchyrollAlertMode = currentNewEpisodeAlertSource === 'crunchyroll';
+    const previousAiring = Boolean(entry.airing);
     if (state.total !== null) entry.total_eps = state.total;
     entry.next_airing_time = state.nextAt;
-    entry.airing = Boolean(state.airing);
+    entry.airing = crunchyrollAlertMode && !state.airing ? previousAiring : Boolean(state.airing);
     entry.is_delayed = Boolean(state.isDelayed);
     entry.anime_schedule_status = state.status || null;
     entry.anime_schedule_delayed_until = state.delayedUntil || null;
@@ -2686,26 +2693,34 @@ function applyAnimeScheduleState(entry, state, progressCandidates = null) {
     entry.available_eps = effectiveAvailable;
 
     if (state.isDelayed) {
-        entry.has_new_ep = false;
-        entry.new_ep_count = 0;
-        entry.new_ep_count_source = alertSource;
+        if (!crunchyrollAlertMode) {
+            entry.has_new_ep = false;
+            entry.new_ep_count = 0;
+            entry.new_ep_count_source = alertSource;
+        }
         clearRecentlyFinishedAiringState(entry);
         return true;
     }
 
     if (!state.airing && String(state.status || '').toLowerCase() === 'finished') {
-        entry.has_new_ep = false;
-        entry.new_ep_count = 0;
-        entry.new_ep_count_source = alertSource;
+        if (!crunchyrollAlertMode) {
+            entry.has_new_ep = false;
+            entry.new_ep_count = 0;
+            entry.new_ep_count_source = alertSource;
+        }
         entry.is_delayed = false;
         return true;
     }
 
-    if (effectiveAvailable !== null) {
+    if (!crunchyrollAlertMode && effectiveAvailable !== null) {
         setNewEpisodeState(entry, effectiveAvailable, progressCandidates, alertSource);
     }
     if (state.nextAt) {
-        updateReleaseTiming(entry, timingSource, effectiveAvailable, (state.nextAt - DEFAULT_RELEASE_INTERVAL_SECONDS), state.nextAt);
+        if (crunchyrollAlertMode) {
+            entry.cr_next_expected_at = state.nextAt;
+        } else {
+            updateReleaseTiming(entry, timingSource, effectiveAvailable, (state.nextAt - DEFAULT_RELEASE_INTERVAL_SECONDS), state.nextAt);
+        }
     }
     return true;
 }
@@ -2804,7 +2819,15 @@ function reconcileAvailableEpisodeState(entry, progressCandidates, source = 'ani
         return true;
     }
 
-    return setNewEpisodeState(entry, trustedLatest, progressCandidates, source);
+    const alertLatest = source === 'crunchyroll'
+        ? (getFiniteEpisodeNumber(entry.cr_latest_episode) ?? trustedLatest)
+        : trustedLatest;
+    return setNewEpisodeState(entry, alertLatest, progressCandidates, source);
+}
+
+function getEpisodeAlertReconcileSource(entry) {
+    if (currentNewEpisodeAlertSource === 'crunchyroll') return 'crunchyroll';
+    return entry?.broadcast_source === 'anime_schedule' ? 'anime_schedule' : 'available';
 }
 
 async function refreshAnimeScheduleBroadcastState(entry, progressCandidates = null, previousEntry = null) {
@@ -6822,7 +6845,7 @@ async function startQueueWorker(options = {}) {
             // --- END NEW CHECK ---
             finalizeDueFinalEpisodeState(mem);
             normalizeStaleDelayState(mem);
-            reconcileAvailableEpisodeState(mem, newEpisodeProgressCandidates, mem.broadcast_source === 'anime_schedule' ? 'anime_schedule' : 'available');
+            reconcileAvailableEpisodeState(mem, newEpisodeProgressCandidates, getEpisodeAlertReconcileSource(mem));
             syncMemory[baseSeriesId] = mem;
             chrome.storage.local.set({ syncMemory: syncMemory });
 
@@ -7157,7 +7180,7 @@ async function startQueueWorker(options = {}) {
             }
             finalizeDueFinalEpisodeState(animeData);
             normalizeStaleDelayState(animeData);
-            reconcileAvailableEpisodeState(animeData, newEpisodeProgressCandidates, animeData.broadcast_source === 'anime_schedule' ? 'anime_schedule' : 'available');
+            reconcileAvailableEpisodeState(animeData, newEpisodeProgressCandidates, getEpisodeAlertReconcileSource(animeData));
             delete animeData.description;
             if (manualMigration) {
                 animeData = mergeManualEntryIntoCrunchyrollEntry(animeData, manualMigration.entry);
@@ -7213,7 +7236,7 @@ async function startQueueWorker(options = {}) {
                 finalizeDueFinalEpisodeState(animeData);
                 isAiring = isAiringEntry(animeData);
                 normalizeStaleDelayState(animeData);
-                reconcileAvailableEpisodeState(animeData, newEpisodeProgressCandidates, animeData.broadcast_source === 'anime_schedule' ? 'anime_schedule' : 'available');
+                reconcileAvailableEpisodeState(animeData, newEpisodeProgressCandidates, getEpisodeAlertReconcileSource(animeData));
                 delete animeData.description;
 
                 syncMemory[seriesId] = {
@@ -7327,7 +7350,7 @@ async function startQueueWorker(options = {}) {
 
             finalizeDueFinalEpisodeState(animeData);
             normalizeStaleDelayState(animeData);
-            reconcileAvailableEpisodeState(animeData, newEpisodeProgressCandidates, animeData.broadcast_source === 'anime_schedule' ? 'anime_schedule' : 'available');
+            reconcileAvailableEpisodeState(animeData, newEpisodeProgressCandidates, getEpisodeAlertReconcileSource(animeData));
             isAiring = isAiringEntry(animeData);
             delete animeData.description;
 
