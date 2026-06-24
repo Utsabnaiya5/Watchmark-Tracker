@@ -96,6 +96,7 @@ const CLOUD_FIELD_MERGE_KEYS = [
     "anime_schedule_delay_text",
     "anime_schedule_delay_kind",
     "anime_schedule_next_episode",
+    "anime_schedule_next_at",
     "anime_schedule_latest_aired_episode",
     "anime_schedule_latest_aired_at",
     "broadcast",
@@ -1284,33 +1285,6 @@ async function fetchCrunchyrollSimulcastEpisodeIndex() {
 
     try {
         const startedAt = performance.now();
-        const timetableIndex = await fetchAnimeScheduleTimetableIndex();
-        for (const [seriesId, rows] of timetableIndex.entries()) {
-            const state = getAnimeScheduleTimetableStateFromRows({ cr_series_id: seriesId }, rows, 'crunchyroll');
-            const episodeNumber = getFiniteEpisodeNumber(state?.available);
-            if (episodeNumber !== null) {
-                rememberCrunchyrollSimulcastLatest(index, seriesId, {
-                    episodeNumber,
-                    lastPublic: getUnixTimestamp(state?.row?.episodeDate),
-                    seasonTitle: state?.row?.title || null,
-                    localeCode: String(state?.row?.airType || '').toUpperCase(),
-                    preferred: true,
-                    source: 'anime_schedule_timetable'
-                });
-            }
-        }
-
-        if (index.size > 0) {
-            if (currentNewEpisodeAlertSource === 'crunchyroll') {
-                console.log('[CR Simulcast Trace]', {
-                    source: 'anime_schedule_timetable',
-                    ms: Math.round(performance.now() - startedAt),
-                    indexedKeys: index.size
-                });
-            }
-            return index;
-        }
-
         const response = await fetch('https://www.crunchyroll.com/simulcastcalendar?filter=premium', {
             method: 'GET',
             credentials: 'include'
@@ -1722,11 +1696,22 @@ function formatJstScheduleLabel(timestamp, includeDate = false) {
     const unix = getUnixTimestamp(timestamp);
     if (unix === null) return null;
     const date = new Date(unix * 1000);
-    const showDate = includeDate || shouldUseDatedScheduleLabel(unix);
-    const opts = showDate
-        ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Calcutta' }
-        : { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Calcutta' };
-    return date.toLocaleString('en-US', opts);
+    const timeZone = 'Asia/Calcutta';
+    const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone });
+    const dayKey = date.toLocaleDateString('en-CA', { timeZone });
+    const now = new Date();
+    const todayKey = now.toLocaleDateString('en-CA', { timeZone });
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const tomorrowKey = tomorrow.toLocaleDateString('en-CA', { timeZone });
+
+    if (!shouldUseDatedScheduleLabel(unix)) {
+        if (dayKey === todayKey) return `Today ${time}`;
+        if (dayKey === tomorrowKey) return `Tomorrow ${time}`;
+        const weekday = date.toLocaleDateString('en-US', { weekday: 'short', timeZone });
+        return `${weekday} ${time}`;
+    }
+
+    return date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone });
 }
 
 function normalizeAnimeSchedulePayload(payload) {
@@ -1846,6 +1831,10 @@ function animeScheduleTimetableRowMatchesEntry(row, entry, anime = null) {
 function animeScheduleTimetableRowMatchesEntryIdentity(row, entry, anime = null) {
     if (!row || !entry) return false;
     if (entry.cr_series_id && getCrunchyrollSeriesIdsFromTimetableRow(row).includes(entry.cr_series_id)) return true;
+    const canonicalRoute = getAnimeScheduleRoute(anime) || String(entry.anime_schedule_route || '').trim().toLowerCase();
+    if (canonicalRoute) {
+        return String(row?.route || '').trim().toLowerCase() === canonicalRoute;
+    }
     return animeScheduleTimetableRowMatchesEntry(row, entry, anime);
 }
 
@@ -1886,15 +1875,30 @@ function isSameLocalCalendarDay(value, nowUnix = Math.floor(Date.now() / 1000)) 
     return new Date(unix * 1000).toDateString() === new Date(nowUnix * 1000).toDateString();
 }
 
+function getTrustedFinaleTotal(rowTotal, entry = null) {
+    const scheduleTotal = getFiniteEpisodeNumber(rowTotal);
+    const entryTotal = getFiniteEpisodeNumber(entry?.total_eps);
+    if (entryTotal !== null && entryTotal > 1 && (scheduleTotal === null || entryTotal > scheduleTotal)) return entryTotal;
+    return scheduleTotal;
+}
+
 function getAnimeScheduleFinalePreviewFromRows(rows = [], entry = null, mode = currentNewEpisodeAlertSource, nowUnix = Math.floor(Date.now() / 1000)) {
     const usableRows = pickAnimeScheduleTimetableRows(rows, mode)
         .map((row) => ({
             row,
             episodeNumber: getFiniteEpisodeNumber(row?.episodeNumber),
             episodeAt: getUnixTimestamp(row?.episodeDate),
-            total: getFiniteEpisodeNumber(row?.episodes)
+            total: getTrustedFinaleTotal(row?.episodes, entry),
+            delayedUntil: getUnixTimestamp(row?.delayedUntil),
+            status: String(row?.status || '').toLowerCase()
         }))
-        .filter((item) => item.episodeNumber !== null && item.episodeAt !== null && isSameLocalCalendarDay(item.episodeAt, nowUnix))
+        .filter((item) => {
+            if (item.episodeNumber === null || item.episodeAt === null) return false;
+            if (!isSameLocalCalendarDay(item.episodeAt, nowUnix)) return false;
+            if (item.delayedUntil !== null && item.delayedUntil > nowUnix) return false;
+            if (/\b(delayed|delay|break|hiatus|postponed|paused|suspended)\b/i.test(item.status)) return false;
+            return true;
+        })
         .sort((a, b) => a.episodeAt - b.episodeAt || a.episodeNumber - b.episodeNumber);
 
     const finale = usableRows.find((item) => item.total !== null && item.total > 1 && item.episodeNumber === item.total);
@@ -1916,7 +1920,7 @@ function getAnimeScheduleFinalePreviewFromRows(rows = [], entry = null, mode = c
 
 function applyAnimeScheduleFinalePreviewState(entry, state, nowUnix = Math.floor(Date.now() / 1000)) {
     if (!entry || !state) return false;
-    const total = getFiniteEpisodeNumber(state.total);
+    const total = getTrustedFinaleTotal(state.total, entry);
     const nextEpisode = getFiniteEpisodeNumber(state.nextEpisode);
     const nextAt = getUnixTimestamp(state.nextAt);
     if (total === null || total <= 1 || nextEpisode !== total || nextAt === null) return false;
@@ -1925,6 +1929,7 @@ function applyAnimeScheduleFinalePreviewState(entry, state, nowUnix = Math.floor
     entry.next_airing_time = nextAt;
     entry.anime_schedule_status = state.status || entry.anime_schedule_status || null;
     entry.anime_schedule_next_episode = nextEpisode;
+    entry.anime_schedule_next_at = nextAt;
     entry.anime_schedule_latest_aired_episode = state.latestAiredEpisode ?? entry.anime_schedule_latest_aired_episode ?? null;
     entry.anime_schedule_latest_aired_at = state.latestAiredAt ?? entry.anime_schedule_latest_aired_at ?? null;
     entry.broadcast = state.label || entry.broadcast || null;
@@ -1942,6 +1947,60 @@ function applyAnimeScheduleFinalePreviewState(entry, state, nowUnix = Math.floor
         clearFutureBroadcastState(entry);
     }
     return true;
+}
+
+function hasStaleAnimeScheduleFinaleTodayState(entry, nowUnix = Math.floor(Date.now() / 1000)) {
+    if (!entry) return false;
+    const total = getFiniteEpisodeNumber(entry.total_eps);
+    if (total === null || total <= 1) return false;
+
+    const nextEpisode = getFiniteEpisodeNumber(entry.anime_schedule_next_episode);
+    const latestEpisode = getFiniteEpisodeNumber(entry.anime_schedule_latest_aired_episode);
+    const crLatest = getFiniteEpisodeNumber(entry.cr_latest_episode);
+    const offset = getFiniteEpisodeNumber(entry.offset);
+    const localCrLatest = crLatest !== null && offset !== null ? Math.max(0, crLatest - offset) : crLatest;
+    if (offset !== null && localCrLatest !== null && localCrLatest < total) {
+        return nextEpisode === total || latestEpisode === total || Boolean(entry.recently_finished_airing);
+    }
+    return Boolean(
+        (nextEpisode === total && isSameLocalCalendarDay(entry.anime_schedule_next_at, nowUnix))
+        || (latestEpisode === total && isSameLocalCalendarDay(entry.anime_schedule_latest_aired_at, nowUnix))
+        || (entry.recently_finished_airing && isSameLocalCalendarDay(entry.recently_finished_airing_at, nowUnix))
+    );
+}
+
+function clearAnimeScheduleFinaleTodayState(entry, nowUnix = Math.floor(Date.now() / 1000)) {
+    if (!entry) return false;
+    let changed = false;
+    const total = getFiniteEpisodeNumber(entry.total_eps);
+    const nextEpisode = getFiniteEpisodeNumber(entry.anime_schedule_next_episode);
+    const latestEpisode = getFiniteEpisodeNumber(entry.anime_schedule_latest_aired_episode);
+    const crLatest = getFiniteEpisodeNumber(entry.cr_latest_episode);
+    const offset = getFiniteEpisodeNumber(entry.offset);
+    const localCrLatest = crLatest !== null && offset !== null ? Math.max(0, crLatest - offset) : crLatest;
+    const offsetShowsFinalNotReleased = offset !== null && localCrLatest !== null && total !== null && localCrLatest < total;
+
+    if (total !== null && nextEpisode === total && (offsetShowsFinalNotReleased || isSameLocalCalendarDay(entry.anime_schedule_next_at, nowUnix))) {
+        entry.anime_schedule_next_episode = null;
+        entry.anime_schedule_next_at = null;
+        entry.next_airing_time = null;
+        changed = true;
+    }
+    if (total !== null && latestEpisode === total && (offsetShowsFinalNotReleased || isSameLocalCalendarDay(entry.anime_schedule_latest_aired_at, nowUnix))) {
+        entry.anime_schedule_latest_aired_episode = null;
+        entry.anime_schedule_latest_aired_at = null;
+        changed = true;
+    }
+    if (entry.recently_finished_airing && (offsetShowsFinalNotReleased || isSameLocalCalendarDay(entry.recently_finished_airing_at, nowUnix))) {
+        clearRecentlyFinishedAiringState(entry);
+        changed = true;
+    }
+    if (changed && String(entry.status || '').toLowerCase() !== 'completed') {
+        entry.airing = true;
+        entry.has_new_ep = false;
+        entry.new_ep_count = 0;
+    }
+    return changed;
 }
 
 async function fetchAnimeScheduleDelayPrecheckRows() {
@@ -1980,12 +2039,75 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
         if (!entry.airing && entry.status !== 'RELEASING' && !entry.is_delayed) continue;
         if (activeSeriesIds.size > 0 && entry.cr_series_id && !activeSeriesIds.has(entry.cr_series_id) && !taskSeriesIds.has(seriesId) && !entry.is_delayed) continue;
 
-        const matchedRows = rows.filter((row) => animeScheduleTimetableRowMatchesEntryIdentity(row, entry));
-        if (matchedRows.length === 0) continue;
+        emitAiringPillTrace('timetable-check-start', seriesId, entry, {
+            timetableRowsAvailable: rows.length,
+            identityCandidates: {
+                crSeriesId: entry.cr_series_id || null,
+                anilistId: entry.anilist_id || null,
+                malId: entry.mal_id || null,
+                route: entry.anime_schedule_route || null,
+                titles: [entry.title, entry.cr_season_title, entry.cr_series_title].filter(Boolean)
+            }
+        });
+        let identityAnime = null;
+        try {
+            identityAnime = await fetchAnimeScheduleAnime(entry);
+            const resolvedRoute = getAnimeScheduleRoute(identityAnime);
+            if (resolvedRoute) entry.anime_schedule_route = resolvedRoute;
+        } catch (error) {
+            emitAiringPillTrace('identity-resolution-failed', seriesId, entry, {
+                error: error?.message || String(error)
+            });
+        }
+        const matchedRows = rows.filter((row) => animeScheduleTimetableRowMatchesEntryIdentity(row, entry, identityAnime));
+        emitAiringPillTrace('timetable-match', seriesId, entry, {
+            identityResolution: {
+                canonicalRoute: getAnimeScheduleRoute(identityAnime) || entry.anime_schedule_route || null,
+                usedExactCrSeriesId: Boolean(entry.cr_series_id),
+                fallbackToStoredTitles: !getAnimeScheduleRoute(identityAnime) && !entry.anime_schedule_route
+            },
+            matchedRowCount: matchedRows.length,
+            matchedRows: matchedRows.map((row) => ({
+                title: row?.english || row?.title || null,
+                route: row?.route || null,
+                airType: row?.airType || null,
+                episodeNumber: getFiniteEpisodeNumber(row?.episodeNumber),
+                totalEpisodes: getFiniteEpisodeNumber(row?.episodes),
+                episodeAt: getUnixTimestamp(row?.episodeDate),
+                airingStatus: row?.airingStatus || null,
+                status: row?.status || null,
+                delayedFrom: getUnixTimestamp(row?.delayedFrom),
+                delayedUntil: getUnixTimestamp(row?.delayedUntil)
+            }))
+        });
+        if (matchedRows.length === 0) {
+            emitAiringPillTrace('decision', seriesId, entry, {
+                finaleToday: false,
+                delayDetected: false,
+                reason: 'no_anime_schedule_timetable_match'
+            });
+            continue;
+        }
 
         const upcomingDelay = getAnimeScheduleUpcomingDelayFromRows(matchedRows, nowUnix);
         const hadStoredDelay = hasStoredAnimeScheduleDelay(entry);
         let finalePreview = getAnimeScheduleFinalePreviewFromRows(matchedRows, entry, currentNewEpisodeAlertSource, nowUnix);
+        const staleFinaleToday = !finalePreview && hasStaleAnimeScheduleFinaleTodayState(entry, nowUnix);
+        emitAiringPillTrace('schedule-evaluation', seriesId, entry, {
+            now: nowUnix,
+            delayDetected: Boolean(upcomingDelay),
+            delayUntil: upcomingDelay?.delayedUntil || null,
+            hadStoredDelay,
+            finaleToday: Boolean(finalePreview),
+            finaleCandidate: finalePreview ? {
+                episodeNumber: getFiniteEpisodeNumber(finalePreview.nextEpisode),
+                total: getFiniteEpisodeNumber(finalePreview.total),
+                episodeAt: getUnixTimestamp(finalePreview.nextAt),
+                airType: finalePreview.row?.airType || null,
+                source: finalePreview.source || null
+            } : null,
+            staleFinaleStateDetected: staleFinaleToday
+        });
         const needsFinaleFallback = matchedRows.some((row) => (
             isSameLocalCalendarDay(row?.episodeDate, nowUnix)
             && (
@@ -2010,7 +2132,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
                 console.warn("AnimeSchedule finale release-page fallback skipped:", entry.title || seriesId, error?.message || error);
             }
         }
-        if (!upcomingDelay && !hadStoredDelay && !finalePreview) continue;
+        if (!upcomingDelay && !hadStoredDelay && !finalePreview && !staleFinaleToday) continue;
         const storedDelayedUntil = getUnixTimestamp(entry.anime_schedule_delayed_until);
         if (
             upcomingDelay
@@ -2028,6 +2150,8 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
         try {
             if (finalePreview && applyAnimeScheduleFinalePreviewState(entry, finalePreview)) {
                 updated++;
+            } else if (staleFinaleToday && clearAnimeScheduleFinaleTodayState(entry, nowUnix)) {
+                updated++;
             }
             const anime = await fetchAnimeScheduleAnime(entry);
             const state = getAnimeScheduleAiringState(anime, entry);
@@ -2043,6 +2167,13 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
                 }
                 updated++;
             }
+            emitAiringPillTrace('precheck-result', seriesId, entry, {
+                finaleApplied: Boolean(finalePreview),
+                staleFinaleCleared: Boolean(staleFinaleToday && !finalePreview),
+                delayDetected: Boolean(entry.is_delayed),
+                broadcast: entry.broadcast || null,
+                broadcastSource: entry.broadcast_source || null
+            });
         } catch (error) {
             console.warn("AnimeSchedule timetable precheck item skipped:", entry.title || seriesId, error?.message || error);
         }
@@ -2360,7 +2491,8 @@ function getAnimeScheduleAiringState(anime, previousEntry = null, nowUnix = Math
     const hasDelayedUntil = delayedUntilAt !== null;
     const delaySignal = `${delayKind} ${delayDesc}`.trim();
     const hasExplicitDelaySignal = /\b(delayed|delay|break|hiatus|postponed|paused|suspended)\b/i.test(delaySignal);
-    const delayIsActive = delayedUntilAt === null || !isPastReleaseBuffer(delayedUntilAt, nowUnix);
+    const delayDateHasArrived = delayedUntilAt !== null && isSameLocalCalendarDay(delayedUntilAt, nowUnix);
+    const delayIsActive = delayedUntilAt === null || (!delayDateHasArrived && delayedUntilAt > nowUnix);
     const isDelayed = delayIsActive && (status === 'delayed'
         || hasExplicitDelaySignal
         || (hasDelayedUntil && Boolean(delayKind || delayDesc)));
@@ -2440,7 +2572,7 @@ function getAnimeScheduleAiringState(anime, previousEntry = null, nowUnix = Math
                 airing: true,
                 isDelayed: false,
                 total,
-                available: total,
+                available: Math.max(0, total - 1),
                 nextAt: finalAt,
                 label: formatJstScheduleLabel(finalAt, true) || normalLabel,
                 delayText: null,
@@ -2536,6 +2668,7 @@ function applyAnimeScheduleState(entry, state, progressCandidates = null) {
     entry.anime_schedule_delay_text = state.delayText || null;
     entry.anime_schedule_delay_kind = state.delayKind || null;
     entry.anime_schedule_next_episode = state.nextEpisode ?? null;
+    entry.anime_schedule_next_at = state.nextAt ?? null;
     entry.anime_schedule_latest_aired_episode = state.latestAiredEpisode ?? null;
     entry.anime_schedule_latest_aired_at = state.latestAiredAt ?? null;
     entry.broadcast = state.label || null;
@@ -2581,6 +2714,13 @@ function hasStoredAnimeScheduleDelay(entry) {
         || String(entry?.anime_schedule_status || '').toLowerCase() === 'delayed'
         || delayLikeBroadcast
     );
+}
+
+function isStoredAnimeScheduleDelayActive(entry, nowUnix = Math.floor(Date.now() / 1000)) {
+    if (!hasStoredAnimeScheduleDelay(entry)) return false;
+    const delayedUntil = getUnixTimestamp(entry?.anime_schedule_delayed_until);
+    if (delayedUntil !== null && delayedUntil <= nowUnix) return false;
+    return Boolean(entry?.is_delayed);
 }
 
 function clearAnimeScheduleDelayState(entry) {
@@ -3212,6 +3352,7 @@ async function forceRefreshCrunchyrollEpisodeCount(requestedSeriesId, task, refr
             anime_schedule_delay_text: entry.anime_schedule_delay_text || null,
             anime_schedule_delay_kind: entry.anime_schedule_delay_kind || null,
             anime_schedule_next_episode: entry.anime_schedule_next_episode ?? null,
+            anime_schedule_next_at: entry.anime_schedule_next_at ?? null,
             anime_schedule_latest_aired_episode: entry.anime_schedule_latest_aired_episode ?? null,
             anime_schedule_latest_aired_at: entry.anime_schedule_latest_aired_at ?? null,
             airing: entry.airing,
@@ -4950,11 +5091,56 @@ function applyModeSpecificPillState(pill) {
     return next;
 }
 
+function emitAiringPillTrace(stage, seriesId, entry, details = {}) {
+    if (!entry || (!entry.airing && entry.status !== 'RELEASING' && !entry.is_delayed && !entry.recently_finished_airing)) return;
+    const crLatest = getFiniteEpisodeNumber(entry.cr_latest_episode);
+    const offset = getFiniteEpisodeNumber(entry.offset);
+    chrome.runtime.sendMessage({
+        action: "AIRING_PILL_TRACE",
+        payload: {
+            stage,
+            title: entry.title || entry.cr_season_title || entry.cr_series_title || 'Unknown',
+            seriesId: seriesId || entry.series_id || null,
+            crSeriesId: entry.cr_series_id || null,
+            crSeasonId: entry.cr_season_id || null,
+            crSeasonSequence: entry.cr_season_sequence || null,
+            anilistId: entry.anilist_id || null,
+            malId: entry.mal_id || null,
+            animeScheduleRoute: entry.anime_schedule_route || null,
+            mode: currentNewEpisodeAlertSource,
+            syncRunId: syncWorkerRunId,
+            watched: getFiniteEpisodeNumber(entry.eps),
+            total: getFiniteEpisodeNumber(entry.total_eps),
+            available: getFiniteEpisodeNumber(entry.available_eps),
+            crLatest,
+            offset,
+            normalizedCrLatest: crLatest !== null && offset !== null ? Math.max(0, crLatest - offset) : crLatest,
+            delayed: Boolean(entry.is_delayed),
+            scheduleNextEpisode: getFiniteEpisodeNumber(entry.anime_schedule_next_episode),
+            scheduleNextAt: getUnixTimestamp(entry.anime_schedule_next_at),
+            scheduleLatestAiredEpisode: getFiniteEpisodeNumber(entry.anime_schedule_latest_aired_episode),
+            scheduleLatestAiredAt: getUnixTimestamp(entry.anime_schedule_latest_aired_at),
+            recentlyFinished: Boolean(entry.recently_finished_airing),
+            ...details
+        }
+    }).catch(() => {});
+}
+
 function broadcastToPopup(action, payload) {
     if (action === "PILL_UPDATE" && payload?.pill) {
         payload = { ...payload, pill: applyModeSpecificPillState(payload.pill) };
+        emitAiringPillTrace('stored-state-sent-to-popup', payload.pill.series_id, payload.pill, {
+            hasNewEpisode: Boolean(payload.pill.has_new_ep),
+            newEpisodeCount: getFiniteEpisodeNumber(payload.pill.new_ep_count) || 0,
+            broadcast: payload.pill.broadcast || null,
+            broadcastSource: payload.pill.broadcast_source || null
+        });
     }
     chrome.runtime.sendMessage({ action: action, payload: payload }).catch(() => {});
+}
+
+function broadcastSyncPhase(text) {
+    broadcastToPopup("SYNC_PHASE", { text });
 }
 
 function getAuditTargetLabel(mode) {
@@ -7831,6 +8017,71 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
+    if (request.action === "seasonal_plan_to_watch") {
+        const anilistId = Number(request.anilist_id);
+        const malId = Number(request.mal_id);
+        pushSyncUpdate(
+            Number.isFinite(anilistId) ? anilistId : null,
+            Number.isFinite(malId) ? malId : null,
+            0,
+            'plan_to_watch',
+            null
+        )
+            .then(async () => {
+                await addAuditLogEntry({
+                    type: "success",
+                    action: "Planned seasonal anime",
+                    target: "MAL / AniList",
+                    title: request.title || 'Seasonal lineup',
+                    details: "Plan to Watch"
+                });
+                sendResponse({ success: true });
+            })
+            .catch(async (error) => {
+                await addAuditLogEntry({
+                    type: "error",
+                    action: "Seasonal plan failed",
+                    target: "MAL / AniList",
+                    title: request.title || 'Seasonal lineup',
+                    details: "Plan to Watch",
+                    error: error?.message || 'Account update failed'
+                });
+                sendResponse({ success: false, error: error?.message || 'Account update failed.' });
+        });
+        return true;
+    }
+
+    if (request.action === "seasonal_remove_plan_to_watch") {
+        const anilistId = Number(request.anilist_id);
+        const malId = Number(request.mal_id);
+        deleteFromServices(
+            Number.isFinite(malId) ? malId : null,
+            Number.isFinite(anilistId) ? anilistId : null
+        )
+            .then(async () => {
+                await addAuditLogEntry({
+                    type: "success",
+                    action: "Removed seasonal anime",
+                    target: "MAL / AniList",
+                    title: request.title || 'Seasonal lineup',
+                    details: "Deleted from Watchlist"
+                });
+                sendResponse({ success: true });
+            })
+            .catch(async (error) => {
+                await addAuditLogEntry({
+                    type: "error",
+                    action: "Seasonal remove failed",
+                    target: "MAL / AniList",
+                    title: request.title || 'Seasonal lineup',
+                    details: "Delete from Watchlist",
+                    error: error?.message || 'Account delete failed'
+                });
+                sendResponse({ success: false, error: error?.message || 'Account delete failed.' });
+            });
+        return true;
+    }
+
     if (request.action === "debug_recheck_cr_new_episode_tags") {
         debugRecheckCrunchyrollNewEpisodeTags(request.series_ids || [])
             .then((result) => sendResponse(result))
@@ -7999,6 +8250,7 @@ if (request.action === "start_sync") {
             processQueue = [];
             isProcessing = false;
             crSeriesMetaCache = {};
+            animeScheduleTimetableCache.clear();
             syncSessionState = { isActive: true, stats: { total: 0, updated: 0, skipped: 0, failed: 0 }, feed: [], target: request.target };
             queuedSequelHintKeys = new Set();
             if (data.syncMemory) {
@@ -8011,6 +8263,11 @@ if (request.action === "start_sync") {
             }
 
             currentNewEpisodeAlertSource = data.new_episode_alert_source === 'crunchyroll' ? 'crunchyroll' : 'japanese';
+            broadcastSyncPhase(
+                currentNewEpisodeAlertSource === 'crunchyroll'
+                    ? 'Fetching Crunchyroll release calendars...'
+                    : 'Preparing Japanese airing schedule checks...'
+            );
             const crLatestEpisodeIndexPromise = currentNewEpisodeAlertSource === 'crunchyroll'
                 ? fetchCrunchyrollLatestEpisodeIndex().catch(() => new Map())
                 : Promise.resolve(new Map());
@@ -8037,6 +8294,7 @@ if (request.action === "start_sync") {
             }
 
             if (request.target === 'Watchlist' || request.target === 'History') {
+                broadcastSyncPhase('Validating Crunchyroll session...');
                 try {
                     const needsIpRefresh = await shouldRefreshCrTokenForIpChange();
                     if (needsIpRefresh) {
@@ -8049,6 +8307,7 @@ if (request.action === "start_sync") {
             }
 
             // Fetch the active account ID dynamically
+            broadcastSyncPhase('Loading Crunchyroll profile...');
             const myAccountId = await getActiveCrunchyrollProfileId();
             if (isStalePrepareRun()) return;
             
@@ -8059,9 +8318,11 @@ if (request.action === "start_sync") {
             }
             
             const fetchCrunchyrollSource = request.target === 'History' ? fetchCrunchyrollWatchHistory : fetchCrunchyrollWatchlist;
+            broadcastSyncPhase(request.target === 'History' ? 'Fetching Crunchyroll watch history...' : 'Fetching Crunchyroll watchlist...');
             fetchCrunchyrollSource(myAccountId).then(async rawList => {
                 if (isStalePrepareRun()) return;
                 safeSendStartResponse({ success: true, count: Array.isArray(rawList) ? rawList.length : 0 });
+                broadcastSyncPhase('Matching Crunchyroll seasons and progress...');
                 const list = await prepareCrunchyrollSyncItems(rawList, request.target);
                 if (isStalePrepareRun()) return;
                 const watchlistHistoryOverlayMap = new Map();
@@ -8189,6 +8450,7 @@ if (request.action === "start_sync") {
                 }
 
                 if (request.target === 'Watchlist' || request.target === 'History') {
+                    broadcastSyncPhase('Checking airing delays and finales...');
                     try {
                         await precheckAnimeScheduleDelaysForSync(syncMemory, queuedTasks, activeSeriesIds);
                     } catch (error) {
@@ -8196,6 +8458,7 @@ if (request.action === "start_sync") {
                     }
                 }
 
+                broadcastSyncPhase('Preparing synced anime cards...');
                 const manualPills = request.target === 'Watchlist' ? getVisibleManualPills(syncMemory) : [];
                 const storedPills = request.target === 'Watchlist'
                     ? [...forcedVisibleStoredPills, ...getActiveSeriesStoredPills(syncMemory, activeKeys, activeSeriesIds, activeSeriesMeta, carriedStoredKeys)
@@ -8206,6 +8469,9 @@ if (request.action === "start_sync") {
                 if (queuedTasks.length > 0 || manualPills.length > 0 || storedPills.length > 0) {
                     if (isStalePrepareRun()) return;
                     const queuedRunId = syncWorkerRunId;
+                    if (currentNewEpisodeAlertSource === 'crunchyroll') {
+                        broadcastSyncPhase('Finalizing Crunchyroll episode availability...');
+                    }
                     crLatestEpisodeIndex = await crLatestEpisodeIndexPromise;
                     crSimulcastEpisodeIndex = await crSimulcastEpisodeIndexPromise;
                     if (isStalePrepareRun()) return;
@@ -8706,6 +8972,12 @@ if (request.action === "start_sync") {
             const cachedEntry = syncMemory[request.series_id] || null;
             const broadcastSource = detailPrefs.new_episode_alert_source === 'crunchyroll' ? 'crunchyroll' : 'japanese';
             let animeScheduleModalState = null;
+            const cachedDelayUntil = getUnixTimestamp(cachedEntry?.anime_schedule_delayed_until);
+            if (cachedEntry && cachedDelayUntil !== null && cachedDelayUntil <= Math.floor(Date.now() / 1000)) {
+                clearAnimeScheduleDelayState(cachedEntry);
+                syncMemory[request.series_id] = cachedEntry;
+                await chrome.storage.local.set({ syncMemory });
+            }
             const scheduleTarget = {
                 ...(cachedEntry || {}),
                 anilist_id: request.anilist_id || cachedEntry?.anilist_id,
@@ -8719,7 +8991,8 @@ if (request.action === "start_sync") {
                     || cachedEntry.anime_schedule_delay_kind
                     || cachedEntry.anime_schedule_delayed_until
                 ));
-                if (!hasCachedSchedule) {
+                const hasStoredDelay = hasStoredAnimeScheduleDelay(cachedEntry);
+                if (!hasCachedSchedule || hasStoredDelay) {
                     const previousAlertSource = currentNewEpisodeAlertSource;
                     currentNewEpisodeAlertSource = broadcastSource;
                     try {
@@ -8761,7 +9034,8 @@ if (request.action === "start_sync") {
             const cachedTotal = getFiniteEpisodeNumber(cachedEntry?.total_eps);
             const cachedAvailable = getLocalAvailableEpisode(cachedEntry);
             const cachedLatestCr = getLocalCrunchyrollEpisode(cachedEntry);
-            const cachedLooksFinished = !animeScheduleModalState?.airing && (cachedBroadcastLabel === 'Completed' || Boolean(
+            const isReleasing = cachedEntry?.media_status === 'RELEASING' || String(cachedEntry?.status_source).toUpperCase() === 'RELEASING';
+            const cachedLooksFinished = !isReleasing && !animeScheduleModalState?.airing && (cachedBroadcastLabel === 'Completed' || Boolean(
                 cachedTotal !== null
                 && cachedTotal > 0
                 && (
@@ -9016,7 +9290,7 @@ if (request.action === "start_sync") {
                         delay_kind: animeScheduleModalState.delayKind || null,
                         delayed_until: animeScheduleModalState.delayedUntil || null
                     };
-                } else if (cachedEntry && (cachedEntry.is_delayed || hasStoredAnimeScheduleDelay(cachedEntry))) {
+                } else if (cachedEntry && isStoredAnimeScheduleDelayActive(cachedEntry)) {
                     details = {
                         ...details,
                         broadcast: cachedEntry.broadcast || details.broadcast,
@@ -9082,9 +9356,12 @@ if (request.action === "start_sync") {
                 delete lightweightDetails.description;
                 Object.assign(entry, lightweightDetails);
 
-                const detailsFinished = Boolean(details?.isFinished)
+                const isReleasing = entry.media_status === 'RELEASING' || String(entry.status_source).toUpperCase() === 'RELEASING';
+                const detailsFinished = !isReleasing && (
+                    Boolean(details?.isFinished)
                     || String(details?.broadcast || '').toLowerCase() === 'finished'
-                    || String(details?.broadcast || '').toLowerCase() === 'completed';
+                    || String(details?.broadcast || '').toLowerCase() === 'completed'
+                );
                 if (detailsFinished) {
                     entry.status_source = 'FINISHED';
                     entry.media_status = 'FINISHED';

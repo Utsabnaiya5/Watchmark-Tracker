@@ -586,6 +586,16 @@ const btnCachedEntryShow = document.getElementById('btn-cached-entry-show');
 const btnOpenAccounts = document.getElementById('btn-open-accounts');
 const btnSettingsBack = document.getElementById('btn-settings-back');
 const btnAddEntry = document.getElementById('btn-add-entry');
+const screenSeasonal = document.getElementById('screen-seasonal');
+const btnSeasonalLineup = document.getElementById('btn-seasonal-lineup');
+const btnSeasonalRefresh = document.getElementById('btn-seasonal-refresh');
+const btnSeasonalBack = document.getElementById('btn-seasonal-back');
+const seasonalTitle = document.getElementById('seasonal-title');
+const seasonalSubtitle = document.getElementById('seasonal-subtitle');
+const seasonalStage = document.getElementById('seasonal-stage');
+const seasonalDatePill = document.getElementById('seasonal-date-pill');
+const seasonalGrid = document.getElementById('seasonal-grid');
+const seasonalFocus = document.getElementById('seasonal-focus');
 
 // Settings Elements
 const settingsMalStatus = document.getElementById('settings-mal-status');
@@ -648,10 +658,24 @@ let searchCache = null;
 let loaderTimePassed = false;
 let dashboardIsProcessing = false;
 let screenAnimationLockUntil = 0;
+let seasonalLineupCache = null;
+let seasonalCountdownTimer = null;
+let selectedSeasonalId = null;
+let seasonalPlanDrag = null;
+let seasonalSheetOverscroll = 0;
+let seasonalGridScrollLock = false;
+const SEASONAL_PLANNED_IDS_KEY = 'seasonal_planned_ids';
+let seasonalPlannedIds = new Set();
 let auditLogExpanded = false;
 const pillDebugState = new Map();
 let pillDebugLogTimer = null;
+let latestSyncPhase = '';
 const loaderContainer = document.getElementById('loader-container');
+
+chrome.storage.local.get([SEASONAL_PLANNED_IDS_KEY], (data) => {
+    const ids = Array.isArray(data?.[SEASONAL_PLANNED_IDS_KEY]) ? data[SEASONAL_PLANNED_IDS_KEY] : [];
+    seasonalPlannedIds = new Set(ids.map((id) => String(id)).filter(Boolean));
+});
 
 function animateSearchButtonPress(btn) {
     if (!btn) return;
@@ -805,6 +829,7 @@ function setupAutoHideScrollbars() {
     [
         settingsScrollArea,
         syncFeed,
+        seasonalGrid,
         overrideResults,
         modalDesc,
         auditLogList
@@ -1138,6 +1163,8 @@ chrome.storage.local.get(['uiState', 'theme_pref', 'autoSyncEnabled', 'auto_comp
 
         if (ui.screen === 'dashboard') {
             restoreDashboardState(bg.syncSession, bg.isProcessing);
+        } else if (ui.screen === 'seasonal') {
+            showSeasonalLineup({ skipState: true });
         }
 
         // Restore Live Tracker UI without animations
@@ -1161,6 +1188,7 @@ function applyScreenState(screen, skipAnim = false) {
     }
 
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.body.classList.toggle('seasonal-expanded', screen === 'seasonal');
     
     if (screen === 'menu') {
         dashboardIsProcessing = false;
@@ -1173,6 +1201,12 @@ function applyScreenState(screen, skipAnim = false) {
         headerStatus.style.background = 'var(--cr-orange)';
     } else if (screen === 'settings') {
         screenSettings.classList.add('active');
+        headerStatus.innerText = 'SETTINGS';
+        headerStatus.style.background = 'var(--mal-blue)';
+    } else if (screen === 'seasonal') {
+        screenSeasonal.classList.add('active');
+        headerStatus.innerText = 'LINEUP';
+        headerStatus.style.background = 'var(--cr-orange)';
     }
 
     if (skipAnim) {
@@ -2345,6 +2379,757 @@ function transitionToFeed() {
     }
 }
 
+function getUpcomingAnimeSeason(date = new Date()) {
+    const month = date.getMonth();
+    const year = date.getFullYear();
+    if (month === 11) return { season: 'WINTER', label: 'Winter', year: year + 1 };
+    if (month <= 1) return { season: 'WINTER', label: 'Winter', year };
+    if (month >= 2 && month <= 4) return { season: 'SPRING', label: 'Spring', year };
+    if (month >= 5 && month <= 7) return { season: 'SUMMER', label: 'Summer', year };
+    return { season: 'FALL', label: 'Fall', year };
+}
+
+function getMediaStartTimestamp(media) {
+    const airingAt = Number(media?.nextAiringEpisode?.airingAt);
+    if (Number.isFinite(airingAt) && airingAt > 0) return airingAt;
+    const date = media?.startDate || {};
+    if (!date.year || !date.month || !date.day) return null;
+    return Math.floor(new Date(date.year, date.month - 1, date.day, 0, 0, 0).getTime() / 1000);
+}
+
+function formatSeasonalDate(value) {
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds) || seconds <= 0) return 'Date TBA';
+    return new Date(seconds * 1000).toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+    });
+}
+
+function formatSeasonalCountdown(value, nowMs = Date.now()) {
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds) || seconds <= 0) return 'Schedule pending';
+    const diff = (seconds * 1000) - nowMs;
+    if (diff <= 0) return 'Time remaining 0d 0h 0m 0sec';
+    const totalSeconds = Math.floor(diff / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    return `Time remaining ${days}d ${hours}h ${minutes}m ${secs}sec`;
+}
+
+function formatSeasonalCountdownCompact(value, nowMs = Date.now()) {
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds) || seconds <= 0) return 'TBA';
+    const diff = (seconds * 1000) - nowMs;
+    if (diff <= 0) return '0d 0h 0m 0s';
+    const totalSeconds = Math.floor(diff / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    return `${days}d ${hours}h ${minutes}m ${secs}s`;
+}
+
+function formatSeasonalGroupDate(value) {
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds) || seconds <= 0) return 'Date TBA';
+    return new Date(seconds * 1000).toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric'
+    });
+}
+
+const SEASONAL_PLATFORM_META = [
+    { key: 'crunchyroll', match: /crunchyroll/i, icon: 'icons/Crunchyroll-Logo.wine.svg', short: 'CR', name: 'Crunchyroll' },
+    { key: 'netflix', match: /netflix/i, icon: 'icons/netflix-logo-icon.svg', short: 'N', name: 'Netflix' },
+    { key: 'hulu', match: /hulu/i, icon: 'icons/Hulu_logo_(2018).svg', short: 'H', name: 'Hulu' },
+    { key: 'hidive', match: /hidive/i, icon: 'icons/Hidive_text_logo.svg', short: 'HD', name: 'HIDIVE' },
+    { key: 'disney', match: /disney|hotstar/i, icon: 'icons/Disney+_logo.svg', short: 'D+', name: 'Disney+' },
+    { key: 'prime', match: /prime video|amazon/i, icon: 'icons/amazon-prime-video-1.svg', short: 'PV', name: 'Prime Video' },
+    { key: 'youtube', match: /youtube/i, icon: 'icons/youtube-icon.svg', short: 'YT', name: 'YouTube' },
+    { key: 'bilibili', match: /bilibili/i, icon: 'icons/bilibili.svg', short: 'BL', name: 'Bilibili' },
+    { key: 'abema', match: /abema/i, icon: 'icons/abema-tv-seeklogo.svg', short: 'AB', name: 'ABEMA' },
+    { key: 'apple-tv', match: /apple tv|appletv/i, icon: 'icons/apple-tv.svg', short: 'AT', name: 'Apple TV' },
+    { key: 'tubi', match: /tubi/i, icon: 'icons/icons8-tubi.svg', short: 'TB', name: 'Tubi' },
+    { key: 'peacock', match: /peacock/i, icon: 'icons/peacock-seeklogo.png', short: 'PK', name: 'Peacock' },
+    { key: 'max', match: /\bmax\b|hbo max/i, icon: 'icons/HBO_Max_(2025).svg', short: 'MX', name: 'Max' }
+];
+
+function getPlatformMeta(value) {
+    const text = String(value || '');
+    return SEASONAL_PLATFORM_META.find((meta) => meta.match.test(text)) || {
+        key: 'default',
+        icon: '',
+        short: text.trim().slice(0, 2).toUpperCase() || '?',
+        name: text.trim() || 'Streaming'
+    };
+}
+
+function getSeasonalStreamingPlatforms(media) {
+    const seen = new Set();
+    return (media?.externalLinks || [])
+        .filter((link) => /streaming/i.test(String(link?.type || '')) || SEASONAL_PLATFORM_META.some((meta) => meta.match.test(`${link?.site || ''} ${link?.url || ''}`)))
+        .map((link) => {
+            const meta = getPlatformMeta(`${link?.site || ''} ${link?.url || ''}`);
+            return { ...meta, url: link?.url || '', site: link?.site || meta.name };
+        })
+        .filter((platform) => {
+            if (seen.has(platform.key)) return false;
+            seen.add(platform.key);
+            return true;
+        })
+        .slice(0, 5);
+}
+
+function renderPlatformIcon(platform, withName = false) {
+    const icon = platform.icon
+        ? `<span class="seasonal-platform-icon seasonal-platform-${escapeHtml(platform.key)}" title="${escapeHtml(platform.name)}"><img src="${escapeHtml(platform.icon)}" alt=""></span>`
+        : `<span class="seasonal-platform-icon seasonal-platform-default" title="${escapeHtml(platform.name)}">${escapeHtml(platform.short)}</span>`;
+    if (!withName) return icon;
+    return `<span class="seasonal-platform-row" title="${escapeHtml(platform.name)}">${icon}</span>`;
+}
+
+function getPlanningCount(media) {
+    const stats = media?.stats?.statusDistribution || [];
+    const planning = stats.find((item) => String(item?.status || '').toUpperCase() === 'PLANNING');
+    const amount = Number(planning?.amount);
+    return Number.isFinite(amount) ? amount : null;
+}
+
+function formatPlanningCount(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return 'Planning count unavailable';
+    return `${amount.toLocaleString()} planning`;
+}
+
+function cleanAniListDescription(value) {
+    return String(value || 'Description unavailable.')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/?[^>]+>/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim() || 'Description unavailable.';
+}
+
+async function fetchSeasonalLineup(force = false) {
+    const target = getUpcomingAnimeSeason();
+    const cacheKey = `${target.season}-${target.year}`;
+    if (!force && seasonalLineupCache?.key === cacheKey && Date.now() - seasonalLineupCache.fetchedAt < 30 * 60 * 1000) {
+        return seasonalLineupCache;
+    }
+
+    const query = `query ($season: MediaSeason!, $year: Int!) {
+        Page(page: 1, perPage: 50) {
+            media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC) {
+                id
+                idMal
+                title { romaji english }
+                description(asHtml: false)
+                format
+                status
+                episodes
+                genres
+                popularity
+                startDate { year month day }
+                coverImage { large extraLarge color }
+                bannerImage
+                studios(isMain: true) { nodes { name } }
+                nextAiringEpisode { episode airingAt }
+                externalLinks { site url type }
+                stats { statusDistribution { status amount } }
+            }
+        }
+    }`;
+
+    const response = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ query, variables: { season: target.season, year: target.year } })
+    });
+    if (!response.ok) throw new Error(`AniList lineup request failed (${response.status}).`);
+    const payload = await response.json();
+    if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+        throw new Error(payload.errors.map((error) => error.message).join(' | '));
+    }
+
+    const now = Date.now();
+    const items = (payload.data?.Page?.media || [])
+        .map((media) => ({
+            ...media,
+            startTimestamp: getMediaStartTimestamp(media),
+            planningCount: getPlanningCount(media),
+            streamingPlatforms: getSeasonalStreamingPlatforms(media)
+        }))
+        .filter((media) => ['TV', 'TV_SHORT', 'ONA'].includes(String(media.format || '').toUpperCase()))
+        .sort((a, b) => {
+            const aTime = a.startTimestamp || Number.MAX_SAFE_INTEGER;
+            const bTime = b.startTimestamp || Number.MAX_SAFE_INTEGER;
+            return aTime - bTime || (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+        });
+
+    seasonalLineupCache = { key: cacheKey, target, items, fetchedAt: now };
+    return seasonalLineupCache;
+}
+
+function renderSeasonalLineup(cache) {
+    if (!seasonalGrid || !cache) return;
+    seasonalTitle.innerText = `${cache.target.label} ${cache.target.year} Lineup`;
+    seasonalSubtitle.innerText = `${cache.items.length} upcoming TV and ONA titles`;
+    btnSeasonalLineup.innerText = `${cache.target.label} ${cache.target.year} Lineup`;
+
+    if (cache.items.length === 0) {
+        seasonalGrid.innerHTML = '<div class="seasonal-empty">No upcoming lineup data found.</div>';
+        return;
+    }
+
+    const groups = [];
+    cache.items.forEach((media) => {
+        const dateLabel = formatSeasonalGroupDate(media.startTimestamp);
+        let group = groups[groups.length - 1];
+        if (!group || group.dateLabel !== dateLabel) {
+            group = { dateLabel, items: [] };
+            groups.push(group);
+        }
+        group.items.push(media);
+    });
+
+    const pages = groups.flatMap((group) => {
+        const chunks = [];
+        for (let index = 0; index < group.items.length; index += 3) {
+            chunks.push({
+                dateLabel: group.dateLabel,
+                pageNumber: Math.floor(index / 3),
+                totalPages: Math.ceil(group.items.length / 3),
+                items: group.items.slice(index, index + 3)
+            });
+        }
+        return chunks;
+    });
+
+    seasonalGrid.innerHTML = pages.map((group) => `
+        <section class="seasonal-date-group" data-date-label="${escapeHtml(group.dateLabel)}">
+            <div class="seasonal-date-row">${escapeHtml(group.dateLabel)}</div>
+            <div class="seasonal-card-row">
+                ${group.items.map((media) => {
+        const title = media.title?.english || media.title?.romaji || 'Untitled';
+        const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
+        const platforms = media.streamingPlatforms || [];
+        const platformIcons = platforms.length > 0
+            ? platforms.map((platform) => renderPlatformIcon(platform)).join('')
+            : '<span class="seasonal-platform-icon seasonal-platform-default" title="Streaming TBA">?</span>';
+        return `
+            <article class="seasonal-card" data-seasonal-id="${media.id}">
+                <div class="seasonal-poster-wrap">
+                    <img class="seasonal-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
+                </div>
+                <div class="seasonal-card-body">
+                    <div class="seasonal-card-title">${escapeHtml(title)}</div>
+                    <div class="seasonal-card-countdown" data-countdown-at="${media.startTimestamp || ''}" data-countdown-mode="compact">${escapeHtml(formatSeasonalCountdownCompact(media.startTimestamp))}</div>
+                    <div class="seasonal-platforms">${platformIcons}</div>
+                </div>
+            </article>
+        `;
+                }).join('')}
+            </div>
+        </section>
+    `).join('');
+
+    seasonalGrid.querySelectorAll('.seasonal-poster').forEach((img) => attachImageFallback(img, POSTER_PLACEHOLDER_LARGE));
+    updateSeasonalCountdowns();
+    updateSeasonalDatePill();
+    if (!selectedSeasonalId) closeSeasonalFocus();
+}
+
+function closeSeasonalFocus() {
+    selectedSeasonalId = null;
+    seasonalSheetOverscroll = 0;
+    if (seasonalFocus?.contains(document.activeElement)) {
+        document.activeElement.blur();
+        btnSeasonalRefresh?.focus?.({ preventScroll: true });
+    }
+    if (seasonalStage) seasonalStage.classList.remove('detail-open');
+    if (seasonalFocus) {
+        seasonalFocus.setAttribute('aria-hidden', 'true');
+        seasonalFocus.setAttribute('inert', '');
+        setTimeout(() => {
+            if (!selectedSeasonalId && !seasonalStage?.classList.contains('detail-open')) {
+                seasonalFocus.innerHTML = '';
+            }
+        }, 380);
+    }
+}
+
+async function fetchAnimeScheduleSeasonalInfo(media) {
+    if (!media?.id) return null;
+    try {
+        const response = await fetch(`https://animeschedule.net/api/v3/anime?anilist-ids=${encodeURIComponent(media.id)}`);
+        if (!response.ok) return null;
+        const payload = await response.json();
+        const anime = Array.isArray(payload?.anime) ? payload.anime[0] : (Array.isArray(payload) ? payload[0] : payload);
+        if (!anime || typeof anime !== 'object') return null;
+        return anime;
+    } catch (error) {
+        return null;
+    }
+}
+
+function getAnimeScheduleStreamPlatforms(anime) {
+    const streams = Array.isArray(anime?.websites?.streams) ? anime.websites.streams : [];
+    const seen = new Set();
+    return streams
+        .map((stream) => {
+            const meta = getPlatformMeta(`${stream?.name || ''} ${stream?.platform || ''} ${stream?.url || ''}`);
+            return { ...meta, name: stream?.name || meta.name, url: stream?.url || '' };
+        })
+        .filter((platform) => {
+            if (seen.has(platform.key)) return false;
+            seen.add(platform.key);
+            return true;
+        });
+}
+
+function formatScheduleTimeFromAnimeSchedule(value, fallbackDate = null) {
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed) || parsed <= 0 || String(value || '').startsWith('0001-')) return 'TBA';
+    const date = new Date(parsed);
+    const baseDate = fallbackDate ? new Date(fallbackDate * 1000) : date;
+    return `${baseDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+function getSeasonalPlanKey(mediaId) {
+    return String(mediaId || '').trim();
+}
+
+function isSeasonalPlanned(mediaId) {
+    const key = getSeasonalPlanKey(mediaId);
+    return Boolean(key && seasonalPlannedIds.has(key));
+}
+
+function saveSeasonalPlannedIds() {
+    chrome.storage.local.set({ [SEASONAL_PLANNED_IDS_KEY]: [...seasonalPlannedIds] });
+}
+
+function openSeasonalFocusShell(media) {
+    if (!seasonalFocus || !seasonalStage || !media) return;
+    const title = media.title?.english || media.title?.romaji || 'Untitled';
+    const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
+    seasonalFocus.innerHTML = `
+        <div class="seasonal-sheet">
+            <button class="seasonal-focus-back" type="button" id="seasonal-focus-back" aria-label="Close details"></button>
+            <div class="seasonal-sheet-hero">
+                <img class="seasonal-focus-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
+            </div>
+            <div class="seasonal-focus-body">
+                <div class="seasonal-focus-kicker">Loading details</div>
+                <div class="seasonal-focus-title">${escapeHtml(title)}</div>
+                ${renderSeasonalLoading()}
+            </div>
+        </div>
+    `;
+    seasonalFocus.setAttribute('aria-hidden', 'false');
+    seasonalFocus.removeAttribute('inert');
+    if (!seasonalStage.classList.contains('detail-open')) {
+        seasonalStage.classList.remove('detail-open');
+        requestAnimationFrame(() => {
+            if (selectedSeasonalId === Number(media.id)) seasonalStage.classList.add('detail-open');
+        });
+    }
+    attachImageFallback(seasonalFocus.querySelector('.seasonal-focus-poster'), POSTER_PLACEHOLDER_LARGE);
+}
+
+function renderSeasonalFocus(media, scheduleAnime = null) {
+    if (!seasonalFocus || !seasonalStage || !media) return;
+    const isPlanned = isSeasonalPlanned(media.id);
+    const title = media.title?.english || media.title?.romaji || 'Untitled';
+    const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
+    const studio = media.studios?.nodes?.[0]?.name || scheduleAnime?.studios?.[0]?.name || 'Studio TBA';
+    const expected = media.episodes || scheduleAnime?.episodes ? `${media.episodes || scheduleAnime.episodes} episodes` : 'Episode count TBA';
+    const format = String(media.format || scheduleAnime?.mediaTypes?.[0]?.name || 'TBA').replace(/_/g, ' ');
+    const description = cleanAniListDescription(media.description || scheduleAnime?.description);
+    const genres = Array.isArray(media.genres) && media.genres.length > 0 ? media.genres.slice(0, 8) : [];
+    const streamPlatforms = [
+        ...(getAnimeScheduleStreamPlatforms(scheduleAnime) || []),
+        ...(media.streamingPlatforms || [])
+    ].filter((platform, index, list) => list.findIndex((item) => item.key === platform.key) === index);
+    const platformRows = streamPlatforms.length > 0
+        ? streamPlatforms.map((platform) => renderPlatformIcon(platform, true)).join('')
+        : renderPlatformIcon({ key: 'default', short: '?', name: 'Streaming TBA' }, true);
+    const jpTime = scheduleAnime
+        ? formatScheduleTimeFromAnimeSchedule(scheduleAnime.jpnTime, media.startTimestamp)
+        : formatSeasonalDate(media.nextAiringEpisode?.airingAt || media.startTimestamp);
+    const subTime = scheduleAnime ? formatScheduleTimeFromAnimeSchedule(scheduleAnime.subTime, media.startTimestamp) : 'TBA';
+    const dubTime = scheduleAnime ? formatScheduleTimeFromAnimeSchedule(scheduleAnime.dubTime, media.startTimestamp) : 'TBA';
+    const premier = scheduleAnime?.premier && !String(scheduleAnime.premier).startsWith('0001-')
+        ? formatSeasonalDate(Date.parse(scheduleAnime.premier) / 1000)
+        : formatSeasonalDate(media.startTimestamp);
+
+    seasonalFocus.innerHTML = `
+        <div class="seasonal-sheet">
+            <button class="seasonal-focus-back" type="button" id="seasonal-focus-back" aria-label="Close details"></button>
+            <div class="seasonal-sheet-hero">
+                <img class="seasonal-focus-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
+            </div>
+            <div class="seasonal-focus-body">
+                <div class="seasonal-focus-kicker">${escapeHtml(String(media.status || 'Upcoming').replace(/_/g, ' '))}</div>
+                <div class="seasonal-focus-title">${escapeHtml(title)}</div>
+                <div class="seasonal-countdown" data-countdown-at="${media.startTimestamp || ''}">${escapeHtml(formatSeasonalCountdown(media.startTimestamp))}</div>
+                <div class="seasonal-focus-meta">
+                    <div><span>Premiere</span>${escapeHtml(premier)}</div>
+                    <div><span>Raw JP</span>${escapeHtml(jpTime)}</div>
+                    <div><span>Sub</span>${escapeHtml(subTime)}</div>
+                    <div><span>Dub</span>${escapeHtml(dubTime)}</div>
+                    <div><span>Studio</span>${escapeHtml(studio)}</div>
+                    <div><span>Format</span>${escapeHtml(format)}</div>
+                    <div><span>Expected</span>${escapeHtml(expected)}</div>
+                    <div><span>Plan To Watch</span>${escapeHtml(formatPlanningCount(media.planningCount))}</div>
+                </div>
+                ${genres.length ? `<div class="seasonal-genres">${genres.map((genre) => `<span>${escapeHtml(genre)}</span>`).join('')}</div>` : ''}
+                <div class="seasonal-focus-platforms">${platformRows}</div>
+                <div class="seasonal-description">${escapeHtml(description)}</div>
+                <button class="seasonal-plan-slider${isPlanned ? ' added' : ''}" type="button" data-label="${isPlanned ? 'Added on Planning to Watch' : 'Slide to add into Watch Later'}" data-plan-id="${media.id}" data-mal-id="${media.idMal || ''}" data-title="${escapeHtml(title)}" aria-label="${isPlanned ? 'Slide back to delete from Watchlist' : 'Slide to add into Watch Later'}">
+                    <span class="seasonal-slider-arrows" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+                        <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+                        <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+                    </span>
+                </button>
+            </div>
+        </div>
+    `;
+    seasonalFocus.setAttribute('aria-hidden', 'false');
+    seasonalFocus.removeAttribute('inert');
+    if (seasonalStage.classList.contains('detail-open')) {
+        seasonalStage.classList.add('detail-open');
+    } else {
+        seasonalStage.classList.remove('detail-open');
+        requestAnimationFrame(() => {
+            if (selectedSeasonalId === Number(media.id)) seasonalStage.classList.add('detail-open');
+        });
+    }
+    attachImageFallback(seasonalFocus.querySelector('.seasonal-focus-poster'), POSTER_PLACEHOLDER_LARGE);
+    const slider = seasonalFocus.querySelector('.seasonal-plan-slider');
+    requestAnimationFrame(() => setSeasonalSliderRestState(slider));
+    updateSeasonalCountdowns();
+}
+
+async function openSeasonalFocus(mediaId) {
+    const media = seasonalLineupCache?.items?.find((item) => Number(item.id) === Number(mediaId));
+    if (!media) return;
+    selectedSeasonalId = Number(mediaId);
+    openSeasonalFocusShell(media);
+    const scheduleAnime = await fetchAnimeScheduleSeasonalInfo(media);
+    if (selectedSeasonalId === Number(mediaId)) renderSeasonalFocus(media, scheduleAnime);
+}
+
+function updateSeasonalCountdowns() {
+    if (!seasonalGrid && !seasonalFocus) return;
+    const now = Date.now();
+    [seasonalGrid, seasonalFocus].filter(Boolean).forEach((root) => root.querySelectorAll('[data-countdown-at]').forEach((node) => {
+        node.innerText = node.dataset.countdownMode === 'compact'
+            ? formatSeasonalCountdownCompact(node.dataset.countdownAt, now)
+            : formatSeasonalCountdown(node.dataset.countdownAt, now);
+    }));
+}
+
+function updateSeasonalDatePill() {
+    if (!seasonalGrid || !seasonalDatePill || !seasonalStage) return;
+    const groups = [...seasonalGrid.querySelectorAll('.seasonal-date-group')];
+    if (groups.length === 0) {
+        seasonalStage.classList.remove('has-date');
+        seasonalDatePill.innerText = '';
+        return;
+    }
+    const gridTop = seasonalGrid.getBoundingClientRect().top;
+    const active = groups.reduce((best, group) => {
+        const distance = Math.abs(group.getBoundingClientRect().top - gridTop - 38);
+        return !best || distance < best.distance ? { group, distance } : best;
+    }, null)?.group || groups[0];
+    seasonalDatePill.innerText = active.dataset.dateLabel || '';
+    seasonalStage.classList.toggle('has-date', Boolean(seasonalDatePill.innerText));
+}
+
+function startSeasonalCountdowns() {
+    if (seasonalCountdownTimer) clearInterval(seasonalCountdownTimer);
+    seasonalCountdownTimer = setInterval(updateSeasonalCountdowns, 1000);
+}
+
+function stopSeasonalCountdowns() {
+    if (seasonalCountdownTimer) clearInterval(seasonalCountdownTimer);
+    seasonalCountdownTimer = null;
+}
+
+function getSeasonalSliderMaxX(slider) {
+    if (!slider) return 0;
+    return Math.max(0, slider.clientWidth - 82);
+}
+
+function setSeasonalSliderX(slider, value) {
+    if (!slider) return;
+    const x = Math.max(0, Math.min(getSeasonalSliderMaxX(slider), Number(value) || 0));
+    slider.style.setProperty('--slide-knob-x', `${x}px`);
+}
+
+function setSeasonalSliderRestState(slider) {
+    if (!slider) return;
+    slider.classList.remove('dragging', 'show-hint', 'deleting');
+    if (slider.classList.contains('added')) {
+        slider.dataset.label = 'Added on Planning to Watch';
+        slider.setAttribute('aria-label', 'Slide back to delete from Watchlist');
+        setSeasonalSliderX(slider, getSeasonalSliderMaxX(slider));
+    } else {
+        slider.dataset.label = 'Slide to add into Watch Later';
+        slider.setAttribute('aria-label', 'Slide to add into Watch Later');
+        setSeasonalSliderX(slider, 0);
+    }
+}
+
+function triggerSeasonalPlanSlider(slider) {
+    if (!slider || slider.disabled || slider.classList.contains('added')) return;
+    setSeasonalSliderX(slider, getSeasonalSliderMaxX(slider));
+    addSeasonalPlanToWatch(slider.dataset.planId, slider.dataset.malId, slider.dataset.title, slider);
+}
+
+function triggerSeasonalPlanRemove(slider) {
+    if (!slider || slider.disabled || !slider.classList.contains('added')) return;
+    setSeasonalSliderX(slider, 0);
+    removeSeasonalPlanToWatch(slider.dataset.planId, slider.dataset.malId, slider.dataset.title, slider);
+}
+
+function renderSeasonalLoading() {
+    return `
+        <div class="seasonal-loading">
+            <div class="seasonal-wifi-loader" aria-label="Loading lineup">
+                <svg class="circle-outer" viewBox="0 0 86 86">
+                    <circle class="back" cx="43" cy="43" r="40"></circle>
+                    <circle class="front" cx="43" cy="43" r="40"></circle>
+                </svg>
+                <svg class="circle-middle" viewBox="0 0 60 60">
+                    <circle class="back" cx="30" cy="30" r="27"></circle>
+                    <circle class="front" cx="30" cy="30" r="27"></circle>
+                </svg>
+                <svg class="circle-inner" viewBox="0 0 34 34">
+                    <circle class="back" cx="17" cy="17" r="14"></circle>
+                    <circle class="front" cx="17" cy="17" r="14"></circle>
+                </svg>
+                <div class="text" data-text="loading"></div>
+            </div>
+        </div>
+    `;
+}
+
+async function showSeasonalLineup(options = {}) {
+    applyScreenState('seasonal');
+    if (!options.skipState) saveUIState('seasonal');
+    seasonalGrid.innerHTML = renderSeasonalLoading();
+    if (seasonalStage) seasonalStage.classList.remove('has-date');
+    if (seasonalDatePill) seasonalDatePill.innerText = '';
+    startSeasonalCountdowns();
+    const target = getUpcomingAnimeSeason();
+    seasonalTitle.innerText = `${target.label} ${target.year} Lineup`;
+    seasonalSubtitle.innerText = 'Fetching AniList season data';
+    btnSeasonalLineup.innerText = `${target.label} ${target.year} Lineup`;
+    try {
+        const cache = await fetchSeasonalLineup(Boolean(options.force));
+        renderSeasonalLineup(cache);
+    } catch (error) {
+        seasonalSubtitle.innerText = 'Lineup unavailable';
+        seasonalGrid.innerHTML = `<div class="seasonal-empty">${escapeHtml(error?.message || 'Could not load lineup.')}</div>`;
+    }
+}
+
+function addSeasonalPlanToWatch(mediaId, malId, title, button) {
+    if (!mediaId) return;
+    const original = button?.dataset?.label || button?.innerText || 'Slide to add into Watch Later';
+    if (button) {
+        button.disabled = true;
+        button.dataset.label = 'Adding...';
+        setSeasonalSliderX(button, getSeasonalSliderMaxX(button));
+    }
+    chrome.runtime.sendMessage({
+        action: 'seasonal_plan_to_watch',
+        anilist_id: Number(mediaId),
+        mal_id: malId ? Number(malId) : null,
+        title
+    }, (res) => {
+        if (res?.success) {
+            const key = getSeasonalPlanKey(mediaId);
+            if (key) {
+                seasonalPlannedIds.add(key);
+                saveSeasonalPlannedIds();
+            }
+        }
+        if (button) {
+            button.disabled = false;
+            button.dataset.label = res?.success ? 'Added on Planning to Watch' : original;
+            button.classList.toggle('added', Boolean(res?.success));
+            setSeasonalSliderX(button, res?.success ? getSeasonalSliderMaxX(button) : 0);
+            setSeasonalSliderRestState(button);
+        }
+        if (res?.success) showToast('success', 'Added to Plan to Watch.');
+        else showToast('error', res?.error || 'Could not update Plan to Watch.');
+    });
+}
+
+function removeSeasonalPlanToWatch(mediaId, malId, title, button) {
+    if (!mediaId) return;
+    if (button) {
+        button.disabled = true;
+        button.classList.add('deleting');
+        button.dataset.label = 'Deleting...';
+        setSeasonalSliderX(button, 0);
+    }
+    chrome.runtime.sendMessage({
+        action: 'seasonal_remove_plan_to_watch',
+        anilist_id: Number(mediaId),
+        mal_id: malId ? Number(malId) : null,
+        title
+    }, (res) => {
+        if (res?.success) {
+            const key = getSeasonalPlanKey(mediaId);
+            if (key) {
+                seasonalPlannedIds.delete(key);
+                saveSeasonalPlannedIds();
+            }
+        }
+        if (button) {
+            button.disabled = false;
+            button.classList.toggle('added', !res?.success);
+            button.classList.remove('deleting');
+            setSeasonalSliderRestState(button);
+        }
+        if (res?.success) showToast('success', 'Removed from Watchlist.');
+        else showToast('error', res?.error || 'Could not remove from Watchlist.');
+    });
+}
+
+btnSeasonalLineup?.addEventListener('click', () => showSeasonalLineup());
+btnSeasonalRefresh?.addEventListener('click', () => showSeasonalLineup({ force: true }));
+btnSeasonalBack?.addEventListener('click', () => {
+    stopSeasonalCountdowns();
+    closeSeasonalFocus();
+    applyScreenState('menu');
+    saveUIState('menu');
+});
+seasonalGrid?.addEventListener('click', (event) => {
+    const card = event.target.closest('.seasonal-card');
+    if (!card) return;
+    openSeasonalFocus(card.dataset.seasonalId);
+});
+seasonalGrid?.addEventListener('scroll', () => {
+    requestAnimationFrame(updateSeasonalDatePill);
+});
+seasonalGrid?.addEventListener('wheel', (event) => {
+    if (seasonalStage?.classList.contains('detail-open')) return;
+    if (Math.abs(event.deltaY) < 8) return;
+    event.preventDefault();
+    if (seasonalGridScrollLock) return;
+    seasonalGridScrollLock = true;
+    const direction = event.deltaY > 0 ? 1 : -1;
+    seasonalGrid.scrollBy({
+        top: direction * Math.max(260, seasonalGrid.clientHeight * 0.86),
+        behavior: 'smooth'
+    });
+    setTimeout(updateSeasonalDatePill, 430);
+    setTimeout(() => { seasonalGridScrollLock = false; }, 420);
+}, { passive: false });
+seasonalFocus?.addEventListener('click', (event) => {
+    if (!event.target.closest('.seasonal-sheet')) {
+        closeSeasonalFocus();
+        return;
+    }
+    if (event.target.closest('#seasonal-focus-back')) {
+        closeSeasonalFocus();
+        return;
+    }
+    const slider = event.target.closest('.seasonal-plan-slider');
+    if (!slider || slider.disabled) return;
+    slider.classList.add('show-hint');
+    setTimeout(() => slider.classList.remove('show-hint'), 650);
+});
+seasonalFocus?.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('.seasonal-sheet')) {
+        closeSeasonalFocus();
+        return;
+    }
+    const slider = event.target.closest('.seasonal-plan-slider');
+    if (!slider || slider.disabled) return;
+    const isAdded = slider.classList.contains('added');
+    const maxX = getSeasonalSliderMaxX(slider);
+    slider.classList.add('dragging', 'show-hint');
+    slider.classList.toggle('deleting', isAdded);
+    slider.dataset.label = isAdded ? 'Slide to delete from Watchlist' : 'Slide to add into Watch Later';
+    if (isAdded) setSeasonalSliderX(slider, maxX);
+    seasonalPlanDrag = {
+        slider,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        maxX,
+        moved: false,
+        wasAdded: isAdded
+    };
+    slider.setPointerCapture?.(event.pointerId);
+});
+seasonalFocus?.addEventListener('pointermove', (event) => {
+    if (!seasonalPlanDrag || seasonalPlanDrag.pointerId !== event.pointerId) return;
+    const delta = event.clientX - seasonalPlanDrag.startX;
+    if (Math.abs(delta) > 3) seasonalPlanDrag.moved = true;
+    const nextX = seasonalPlanDrag.wasAdded ? seasonalPlanDrag.maxX + delta : delta;
+    setSeasonalSliderX(seasonalPlanDrag.slider, nextX);
+});
+seasonalFocus?.addEventListener('pointerup', (event) => {
+    if (!seasonalPlanDrag || seasonalPlanDrag.pointerId !== event.pointerId) return;
+    const drag = seasonalPlanDrag;
+    seasonalPlanDrag = null;
+    drag.slider.classList.remove('dragging', 'show-hint');
+    drag.slider.releasePointerCapture?.(event.pointerId);
+    const current = Number.parseFloat(drag.slider.style.getPropertyValue('--slide-knob-x')) || 0;
+    if (drag.wasAdded) {
+        if (current <= drag.maxX * 0.32) {
+            triggerSeasonalPlanRemove(drag.slider);
+        } else {
+            setSeasonalSliderRestState(drag.slider);
+        }
+    } else if (current >= drag.maxX * 0.68) {
+        triggerSeasonalPlanSlider(drag.slider);
+    } else {
+        setSeasonalSliderRestState(drag.slider);
+    }
+});
+seasonalFocus?.addEventListener('pointercancel', (event) => {
+    if (!seasonalPlanDrag || seasonalPlanDrag.pointerId !== event.pointerId) return;
+    setSeasonalSliderRestState(seasonalPlanDrag.slider);
+    seasonalPlanDrag = null;
+});
+seasonalFocus?.addEventListener('wheel', (event) => {
+    if (!selectedSeasonalId || !seasonalStage?.classList.contains('detail-open')) return;
+    const body = event.target.closest('.seasonal-focus-body');
+    if (!body) return;
+    if (body.scrollTop <= 0 && event.deltaY < 0) {
+        seasonalSheetOverscroll += Math.abs(event.deltaY);
+        if (seasonalSheetOverscroll > 70) {
+            event.preventDefault();
+            seasonalSheetOverscroll = 0;
+            closeSeasonalFocus();
+        }
+    } else {
+        seasonalSheetOverscroll = 0;
+    }
+}, { passive: false });
+document.addEventListener('click', (event) => {
+    if (!selectedSeasonalId || !seasonalStage?.classList.contains('detail-open')) return;
+    if (event.target.closest('.seasonal-sheet')) return;
+    if (event.target.closest('.seasonal-card')) return;
+    closeSeasonalFocus();
+}, true);
+if (btnSeasonalLineup) {
+    const initialSeasonTarget = getUpcomingAnimeSeason();
+    btnSeasonalLineup.innerText = `${initialSeasonTarget.label} ${initialSeasonTarget.year} Lineup`;
+}
+
 document.getElementById('btn-back').addEventListener('click', () => {
     chrome.runtime.sendMessage({ action: "cancel_sync" });
     dashboardIsProcessing = false;
@@ -2428,7 +3213,7 @@ function openModal(pillData) {
     if (modalPop) modalPop.innerText = '--';
     if (modalPopLabel) modalPopLabel.innerText = 'Popularity';
     setModalBroadcastLabel('N/A');
-    setModalDelayMessage(pillData.anime_schedule_delay_text || '');
+    setModalDelayMessage(shouldShowDelayState(pillData) ? (pillData.anime_schedule_delay_text || '') : '');
     
     chrome.runtime.sendMessage({ action: "fetch_mal_details", mal_id: pillData.mal_id, anilist_id: pillData.anilist_id, series_id: pillData.series_id, request_id: modalDetailsRequestId });
     
@@ -3473,14 +4258,19 @@ function isTodayUnix(value) {
     return target.toDateString() === today.toDateString();
 }
 
-function getFinaleRibbonText(pillData) {
-    if (!pillData || pillData.is_sequel_hint || pillData.manual_added) return '';
-    if (pillData.is_delayed) return '';
+function evaluateFinaleRibbon(pillData) {
+    const noRibbon = (reason = 'not_eligible', extra = {}) => ({ text: '', reason, extra });
+    const showRibbon = (reason, extra = {}) => ({ text: 'FINALE TODAY', reason, extra });
+
+    if (!pillData || pillData.is_sequel_hint || pillData.manual_added) return noRibbon();
+    if (pillData.is_delayed) return noRibbon('blocked_by_delay');
     const format = String(pillData.format || '').toUpperCase();
-    if (format === 'MOVIE' || format === 'OVA' || format === 'OAD' || format === 'SPECIAL') return '';
+    if (format === 'MOVIE' || format === 'OVA' || format === 'OAD' || format === 'SPECIAL') {
+        return noRibbon('blocked_by_format', { format });
+    }
 
     const total = getFiniteEpisodeNumber(pillData.total_eps);
-    if (total === null || total <= 1) return '';
+    if (total === null || total <= 1) return noRibbon('missing_trusted_total', { total });
 
     const watched = getFiniteEpisodeNumber(pillData.eps) ?? 0;
     let available = getFiniteEpisodeNumber(pillData.available_eps);
@@ -3490,21 +4280,52 @@ function getFinaleRibbonText(pillData) {
         const localCrLatest = Math.max(0, crLatest - offset);
         if (localCrLatest <= total) available = localCrLatest;
     }
-    const nextAt = pillData.next_airing_time || pillData.jp_next_expected_at || pillData.cr_next_expected_at;
+    const localCrLatest = crLatest !== null && offset !== null ? Math.max(0, crLatest - offset) : crLatest;
+    const offsetShowsFinalNotReleased = offset !== null && localCrLatest !== null && localCrLatest < total;
+    const scheduleNextAt = pillData.anime_schedule_next_at;
     const scheduleNextEpisode = getFiniteEpisodeNumber(pillData.anime_schedule_next_episode);
     const scheduleLatestAiredEpisode = getFiniteEpisodeNumber(pillData.anime_schedule_latest_aired_episode);
     const scheduleLatestAiredAt = pillData.anime_schedule_latest_aired_at;
 
     if (scheduleNextEpisode !== null || scheduleLatestAiredEpisode !== null) {
-        const finalIsUpcomingToday = scheduleNextEpisode === total && isTodayUnix(nextAt);
-        const finalAiredToday = scheduleLatestAiredEpisode === total && isTodayUnix(scheduleLatestAiredAt);
-        if (finalIsUpcomingToday || finalAiredToday) return 'FINALE TODAY';
-        return '';
+        const finalIsUpcomingToday = scheduleNextEpisode === total && isTodayUnix(scheduleNextAt);
+        const finalAiredToday = !offsetShowsFinalNotReleased && scheduleLatestAiredEpisode === total && isTodayUnix(scheduleLatestAiredAt);
+        if (finalIsUpcomingToday) {
+            return showRibbon('anime_schedule_next_episode_today', { nextAt: scheduleNextAt, scheduleNextEpisode, total });
+        }
+        if (finalAiredToday) {
+            return showRibbon('anime_schedule_latest_aired_today', { latestAt: scheduleLatestAiredAt, scheduleLatestAiredEpisode, total });
+        }
+        if (offsetShowsFinalNotReleased && (scheduleNextEpisode === total || scheduleLatestAiredEpisode === total)) {
+            return noRibbon('blocked_by_episode_offset', { localCrLatest, crLatest, offset, total, nextAt: scheduleNextAt, latestAt: scheduleLatestAiredAt });
+        }
+        return noRibbon('anime_schedule_not_today', {
+            scheduleNextEpisode,
+            scheduleLatestAiredEpisode,
+            nextAt: scheduleNextAt,
+            latestAt: scheduleLatestAiredAt,
+            total
+        });
     }
 
-    if (pillData.recently_finished_airing && isTodayUnix(pillData.recently_finished_airing_at)) return 'FINALE TODAY';
+    if (!offsetShowsFinalNotReleased && pillData.recently_finished_airing && isTodayUnix(pillData.recently_finished_airing_at)) {
+        return showRibbon('recently_finished_airing_today', { recentlyFinishedAt: pillData.recently_finished_airing_at, total });
+    }
+    if (offsetShowsFinalNotReleased && pillData.recently_finished_airing && isTodayUnix(pillData.recently_finished_airing_at)) {
+        return noRibbon('blocked_recent_finish_by_episode_offset', {
+            localCrLatest,
+            crLatest,
+            offset,
+            total,
+            recentlyFinishedAt: pillData.recently_finished_airing_at
+        });
+    }
 
-    return '';
+    return noRibbon('no_finale_signal', { watched, available, total });
+}
+
+function getFinaleRibbonText(pillData) {
+    return evaluateFinaleRibbon(pillData).text;
 }
 
 function formatDebugUnix(value) {
@@ -3755,6 +4576,12 @@ function getDelayBadgeText(anime) {
     return 'DELAYED';
 }
 
+function shouldShowDelayState(anime) {
+    if (!anime?.is_delayed) return false;
+    const delayedUntil = getUnixSeconds(anime?.anime_schedule_delayed_until ?? anime?.delayed_until);
+    return delayedUntil === null || delayedUntil > Math.floor(Date.now() / 1000);
+}
+
 function getSafeGroupDomId(groupId) {
     return String(groupId).replace(/[^a-zA-Z0-9_-]/g, '-');
 }
@@ -3930,8 +4757,39 @@ function appendPill(pillData, skipAnim = false) {
     let newBadge = pillData.is_new ? `<span class="tag new">RECENTLY ADDED</span>` : '';
     
     let newEpBadge = '';
-    const finaleRibbonText = getFinaleRibbonText(pillData);
-    if (finaleRibbonText) pill.classList.add('has-finale-ribbon');
+    const finaleDecision = evaluateFinaleRibbon(pillData);
+    const finaleRibbonText = finaleDecision.text;
+    pill.dataset.finaleReason = finaleDecision.reason;
+    if (pillData.airing || pillData.is_airing || pillData.is_delayed || pillData.recently_finished_airing) {
+        const crLatest = getFiniteEpisodeNumber(pillData.cr_latest_episode);
+        const offset = getFiniteEpisodeNumber(pillData.offset);
+        console.log('[Airing Pill Trace]', {
+            stage: 'popup-render',
+            title: pillData.title,
+            seriesId: pillData.series_id,
+            crSeriesId: pillData.cr_series_id || null,
+            crSeasonId: pillData.cr_season_id || null,
+            crSeasonSequence: pillData.cr_season_sequence || null,
+            anilistId: pillData.anilist_id || null,
+            malId: pillData.mal_id || null,
+            mode: newEpisodeAlertSource,
+            watched: getFiniteEpisodeNumber(pillData.eps),
+            total: getFiniteEpisodeNumber(pillData.total_eps),
+            crLatest,
+            offset,
+            normalizedCrLatest: crLatest !== null && offset !== null ? Math.max(0, crLatest - offset) : crLatest,
+            delayed: Boolean(pillData.is_delayed),
+            scheduleNextEpisode: getFiniteEpisodeNumber(pillData.anime_schedule_next_episode),
+            scheduleNextAt: formatDebugUnix(pillData.anime_schedule_next_at),
+            scheduleLatestAiredEpisode: getFiniteEpisodeNumber(pillData.anime_schedule_latest_aired_episode),
+            scheduleLatestAiredAt: formatDebugUnix(pillData.anime_schedule_latest_aired_at),
+            finaleDecision,
+            ribbonRendered: Boolean(finaleRibbonText)
+        });
+    }
+    if (finaleRibbonText) {
+        pill.classList.add('has-finale-ribbon');
+    }
     const finaleRibbon = finaleRibbonText
         ? `<span class="pill-finale-ribbon" aria-label="${finaleRibbonText}"><span>${finaleRibbonText}</span></span>`
         : '';
@@ -3951,7 +4809,7 @@ function appendPill(pillData, skipAnim = false) {
         </button>
     ` : '';
     
-    if (pillData.is_delayed) {
+    if (shouldShowDelayState(pillData)) {
          newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #ff5e5e; border: 1px solid #ff5e5e; box-shadow: 0 4px 10px rgba(255, 94, 94, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${escapeHtml(getDelayBadgeText(pillData))}</span>`;
     } else if (pillData.has_new_ep) {
          newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #e6c200; border: 1px solid #e6c200; box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${getNewEpisodeBadgeText(pillData)}</span>`;
@@ -4119,6 +4977,13 @@ function appendPill(pillData, skipAnim = false) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     
+   if (msg.action === "SYNC_PHASE") {
+        latestSyncPhase = String(msg.payload?.text || '').trim();
+        if (latestSyncPhase && !isCheckmarkPhase && !firstPillShown) {
+            syncText.innerText = latestSyncPhase;
+        }
+    }
+
    if (msg.action === "SYNC_LOG") {
         if (!firstPillShown && !isCheckmarkPhase) { syncText.innerText = msg.text || "Processing..."; }
     }
@@ -4144,6 +5009,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             const modalTotalLabel = document.getElementById('modal-eps-total');
             if (modalTotalLabel) modalTotalLabel.innerText = `/ ${msg.payload.pill.total_eps || '?'}`;
         }
+    }
+
+    if (msg.action === "AIRING_PILL_TRACE" && msg.payload) {
+        console.log('[Airing Pill Trace]', msg.payload);
     }
 
     if (msg.action === "ENTRY_DELETED" && msg.payload && msg.payload.series_id) {
@@ -4184,7 +5053,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             document.getElementById('modal-format').innerText = details.format || 'TV';
             setModalStudioName(details.studio);
             setModalBroadcastLabel(details.broadcast, details.broadcast_source);
-            setModalDelayMessage(details.delay_text || '');
+            setModalDelayMessage(shouldShowDelayState(details) ? (details.delay_text || '') : '');
 
             setModalDescription(details.description);
 
@@ -4266,9 +5135,10 @@ async function executeSync(targetName) {
     document.getElementById('sync-progress-bar').style.width = '0%';
     firstPillShown = false; 
     isCheckmarkPhase = true; 
+    latestSyncPhase = 'Connecting to Crunchyroll...';
     
     showDashboard();
-    syncText.innerText = `Connecting to Crunchyroll API...`;
+    syncText.innerText = latestSyncPhase;
 
     syncFeed.innerHTML = '';
     pillDebugState.clear();
@@ -4315,7 +5185,7 @@ async function executeSync(targetName) {
                 syncLoader.style.display = 'block';
                 processingUI.style.display = 'none';
                 syncStatusBox.style.display = 'flex';
-                syncText.innerText = `Preparing data pipeline...`;
+                syncText.innerText = latestSyncPhase || `Checking airing updates...`;
             }
         } else {
             dashboardIsProcessing = false;
