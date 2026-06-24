@@ -1555,6 +1555,24 @@ function updateRecentlyFinishedAiringState(entry, completionAt = null, nowUnix =
     return true;
 }
 
+function shouldKeepRecentFinalEpisodeAlert(entry, total, watched, latestCr, available, nowUnix = Math.floor(Date.now() / 1000)) {
+    if (total === null || total <= 1 || watched !== total - 1) return false;
+
+    const latest = currentNewEpisodeAlertSource === 'crunchyroll' ? latestCr : (available ?? latestCr);
+    if (latest !== total) return false;
+
+    const releasedAt = currentNewEpisodeAlertSource === 'crunchyroll'
+        ? getUnixTimestamp(entry.cr_latest_public_at)
+        : (
+            getUnixTimestamp(entry.anime_schedule_latest_aired_at)
+            ?? getUnixTimestamp(entry.jp_latest_public_at)
+            ?? getUnixTimestamp(entry.recently_finished_airing_at)
+        );
+    return releasedAt !== null
+        && releasedAt <= nowUnix
+        && (nowUnix - releasedAt) <= RECENTLY_FINISHED_AIRING_SECONDS;
+}
+
 function finalizeCompletedReleaseState(entry) {
     if (!entry) return false;
 
@@ -1602,17 +1620,14 @@ function finalizeCompletedReleaseState(entry) {
         entry.airing = false;
         entry.is_delayed = false;
         clearFutureBroadcastState(entry);
-        const trustedLatest = currentNewEpisodeAlertSource === 'crunchyroll'
-            ? latestCr
-            : (available !== null && latestCr !== null ? Math.max(available, latestCr) : (available ?? latestCr));
-        if (trustedLatest !== null) {
+        if (shouldKeepRecentFinalEpisodeAlert(entry, total, watched, latestCr, available, nowUnix)) {
             setNewEpisodeState(
                 entry,
-                trustedLatest,
+                total,
                 [watched],
                 currentNewEpisodeAlertSource === 'crunchyroll' ? 'crunchyroll' : 'anime_schedule'
             );
-        } else if (entry.status === 'completed') {
+        } else {
             clearNewEpisodeState(entry, currentNewEpisodeAlertSource);
         }
         return true;

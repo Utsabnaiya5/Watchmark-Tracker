@@ -178,6 +178,11 @@ watching/rewatching account state and over airing metadata. A manual Completed
 lock also remains authoritative; rewatching only remains active while progress
 is below the known total.
 
+Do not calculate `NEW EP` for a finished title from the size of its unwatched
+backlog. A non-airing entry keeps the badge only when its final episode was
+released recently and watched progress was exactly `total - 1` before that
+release. Older or multi-episode backlogs clear the release badge.
+
 ### Season Metadata
 
 ```http
