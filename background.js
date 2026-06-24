@@ -3639,9 +3639,13 @@ function extractWatchProgress(item, meta) {
     let watchedAbs = isCompleted ? absEps : Math.max(0, absEps - 1);
     let watchedRel = isCompleted ? relEps : Math.max(0, relEps - 1);
     
-    let status = 'watching'; 
-    if (playhead === 0 && isNew && fullyWatched) status = watchedAbs === 0 ? 'plan_to_watch' : 'watching';
-    else if (isCompleted) status = 'completed';
+    let status = 'watching';
+    if (playhead === 0 && isNew) {
+        watchedAbs = Math.max(0, absEps - 1);
+        watchedRel = Math.max(0, relEps - 1);
+        isCompleted = false;
+        status = watchedAbs === 0 ? 'plan_to_watch' : 'watching';
+    } else if (isCompleted) status = 'completed';
     else if (neverWatched || (absEps <= 1 && playhead === 0)) {
         if (absEps > 1 || relEps > 1) {
             watchedAbs = Math.max(0, absEps - 1);

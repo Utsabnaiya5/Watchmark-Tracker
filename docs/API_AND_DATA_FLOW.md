@@ -161,6 +161,12 @@ the newest history item.
 The exact progress object can contain more fields. Use
 `extractWatchProgress()` and do not rebuild progress parsing elsewhere.
 
+When a Watchlist item has `new: true` and `playhead: 0`, its displayed episode
+is unwatched even if `fully_watched` is also true. Crunchyroll can retain that
+flag from the previous episode while changing the panel to the newly released
+episode. Normalize watched progress to `episode - 1`; otherwise a newly
+released finale is incorrectly stored as already watched and loses `NEW EP`.
+
 ### Season Metadata
 
 ```http
