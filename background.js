@@ -7088,15 +7088,15 @@ async function startQueueWorker(options = {}) {
 
         let isAiringShow = animeData.status === "RELEASING" || animeData.status === "Currently Airing" || animeData.airing;
         
-        const finalTotal = getFiniteEpisodeNumber(animeData.total_eps);
-        const reachedKnownTotal = finalTotal !== null && Number(finalWatched) >= finalTotal;
+        const total = getFiniteEpisodeNumber(animeData.total_eps);
+        const reachedKnownTotal = total !== null && Number(finalWatched) >= total;
 
         if (reachedKnownTotal) {
-            finalWatched = finalTotal;
+            finalWatched = total;
             finalStatus = "completed";
         } else if (animeData.status_locked) {
             finalStatus = animeData.status;
-        } else if (finalStatus === "completed") {
+        } else if (finalStatus === "completed" && (isAiringShow || total === null || finalWatched < total)) {
             finalStatus = "watching";
         }
 
