@@ -145,10 +145,10 @@
         .seasonal-focus-body {
             flex-grow: 1;
             min-width: 0;
-            padding: 34px 20px 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
+            padding: 24px 20px 18px; /* Slightly more top space */
+            display: grid;
+            grid-template-columns: 1.12fr 0.88fr; /* Spacious two column split */
+            gap: 22px;
             overflow-y: auto;
             position: relative;
             z-index: 2;
@@ -221,7 +221,7 @@
 
         .seasonal-focus-title {
             font-size: 18px;
-            line-height: 1.15;
+            line-height: 1.25;
             font-weight: 900;
             color: var(--text-main);
         }
@@ -234,20 +234,20 @@
             margin-top: 2px;
         }
 
-        /* Platform Badges */
-        .seasonal-focus-platforms {
+        /* Spacious Main platforms row (no longer cramped) */
+        .main-platforms-row {
             display: flex;
-            gap: 8px;
-            margin-top: 2px;
+            gap: 10px;
+            margin-top: 4px;
         }
 
         .platform-badge {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            padding: 5px 10px;
+            gap: 8px; /* increased gap */
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 7px 14px; /* spacious padding */
             border-radius: 8px;
             font-size: 10px;
             font-weight: 700;
@@ -293,7 +293,7 @@
         /* Description */
         .seasonal-description {
             font-size: 11px;
-            line-height: 1.45;
+            line-height: 1.5;
             color: var(--text-muted);
             margin: 2px 0;
             display: flex;
@@ -306,8 +306,24 @@
             text-align: justify;
         }
 
+        /* Direct child layout grid items */
+        .body-main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            grid-column: 1;
+        }
+
+        .body-side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px; /* generous block spacing */
+            grid-column: 2;
+        }
+
         /* Core slider details styles */
         .seasonal-plan-slider {
+            grid-column: 1 / span 2; /* spans both columns cleanly */
             margin-top: auto;
             width: 100%;
             min-height: 48px;
@@ -353,166 +369,56 @@
         }
 
 
-        /* ==================== LAYOUT SWITCH RULES ==================== */
+        /* ==================== SELECTIVE LAYOUT DISPLAY RULES ==================== */
 
-        /* 1. Classic Grid Layout (design-1) */
-        .seasonal-sheet:not(.design-1) .seasonal-focus-meta {
+        .design-a-only, .design-b-only, .design-c-only {
             display: none !important;
         }
-        .seasonal-sheet.design-1 .sheet-backdrop {
-            display: none !important; /* Pure solid replication */
+
+        /* Variation A (design-a) display rules */
+        .seasonal-sheet.design-a .design-a-only {
+            display: block !important;
         }
-        .seasonal-focus-meta {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 7px 14px;
-            margin-top: 4px;
-        }
-        .seasonal-focus-meta div {
-            min-width: 0;
-            font-size: 11px;
-            line-height: 1.25;
-            font-weight: 800;
-            color: var(--text-main);
-            overflow-wrap: anywhere;
-        }
-        .seasonal-focus-meta span {
-            display: block;
-            margin-bottom: 2px;
-            font-size: 8px;
-            font-weight: 900;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+        .seasonal-sheet.design-a .design-a-only.main-platforms-row {
+            display: flex !important;
         }
 
-        /* 2. Editorial Specs Bar (design-2, design-3) */
-        .seasonal-sheet:not(.design-2):not(.design-3) .meta-info-bar {
-            display: none !important;
+        /* Variation B (design-b) display rules */
+        .seasonal-sheet.design-b .design-b-only {
+            display: block !important;
         }
-        .meta-info-bar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            font-size: 11px;
-            color: var(--text-muted);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            padding-bottom: 8px;
-            margin-top: 2px;
-        }
-        .meta-info-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .meta-info-item span {
-            color: rgba(255, 255, 255, 0.35);
-            text-transform: uppercase;
-            font-size: 8px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-        }
-        .meta-info-item strong {
-            color: var(--text-main);
-            font-weight: 700;
+        .seasonal-sheet.design-b .design-b-only.unified-platforms-card-b {
+            display: flex !important;
         }
 
-        /* 3. Release Timeline (design-2) */
-        .seasonal-sheet:not(.design-2) .release-timeline {
-            display: none !important;
+        /* Variation C (design-c) display rules */
+        .seasonal-sheet.design-c .design-c-only {
+            display: block !important;
         }
-        .release-timeline {
-            position: relative;
-            padding: 10px 14px;
-            margin: 6px 0;
+        .seasonal-sheet.design-c .design-c-only.main-platforms-row {
+            display: flex !important;
+        }
+        .seasonal-sheet.design-c .design-c-only.metadata-divided-c {
+            display: flex !important;
+        }
+        .seasonal-sheet.design-c .design-c-only.schedule-divided-c {
+            display: flex !important;
+        }
+
+
+        /* ==================== VARIATION A: Asymmetric Magazine Panel ==================== */
+
+        .metadata-card-a {
             background: rgba(255, 255, 255, 0.02);
             border: 1px solid rgba(255, 255, 255, 0.05);
             border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .timeline-track {
-            position: absolute;
-            top: 25px;
-            left: 10%;
-            right: 10%;
-            height: 2px;
-            background: rgba(255, 255, 255, 0.08);
-            z-index: 1;
-        }
-        .timeline-node {
-            flex: 1;
+            padding: 14px;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            position: relative;
-            z-index: 2;
-        }
-        .timeline-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: rgba(18, 19, 24, 0.98);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            margin-bottom: 6px;
-            transition: all 0.3s ease;
-        }
-        .timeline-node.highlighted .timeline-dot {
-            background: var(--cr-orange);
-            border-color: var(--cr-orange);
-            box-shadow: 0 0 10px var(--cr-orange);
-            transform: scale(1.2);
-        }
-        .timeline-label {
-            font-size: 8px;
-            font-weight: 800;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
-        }
-        .timeline-time {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-main);
-            margin-top: 2px;
-        }
-        .timeline-node.highlighted .timeline-time {
-            color: var(--cr-orange);
+            gap: 10px;
         }
 
-        /* 4. Two-Column Sidebar Split (design-3) */
-        .seasonal-sheet:not(.design-3) .body-side-panel {
-            display: none !important;
-        }
-        .seasonal-sheet.design-3 .seasonal-focus-body {
-            display: grid;
-            grid-template-columns: 1.15fr 0.85fr;
-            gap: 20px;
-        }
-        .seasonal-sheet.design-3 .body-main-content {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .seasonal-sheet.design-3 .body-side-panel {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        .seasonal-sheet.design-3 .seasonal-plan-slider {
-            grid-column: 1 / span 2;
-        }
-        .vertical-timeline-card {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 12px;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .vertical-timeline-card .card-title {
+        .card-title {
             font-size: 9px;
             font-weight: 900;
             text-transform: uppercase;
@@ -522,13 +428,42 @@
             padding-bottom: 6px;
             margin-bottom: 4px;
         }
+
+        .meta-row-a {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .meta-label-a {
+            font-size: 8px;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 0.5px;
+        }
+
+        .meta-value-a {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .timeline-card-a {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 14px;
+        }
+
         .vertical-timeline {
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 14px; /* increased timing gaps */
             position: relative;
             padding-left: 14px;
         }
+
         .vertical-timeline::before {
             content: "";
             position: absolute;
@@ -538,11 +473,13 @@
             width: 2px;
             background: rgba(255, 255, 255, 0.06);
         }
+
         .v-timeline-node {
             display: flex;
             align-items: flex-start;
             position: relative;
         }
+
         .v-timeline-dot {
             position: absolute;
             left: -14px;
@@ -554,16 +491,19 @@
             border: 2px solid rgba(255, 255, 255, 0.3);
             z-index: 2;
         }
+
         .v-timeline-node.highlighted .v-timeline-dot {
             background: var(--cr-orange);
             border-color: var(--cr-orange);
             box-shadow: 0 0 8px var(--cr-orange);
         }
+
         .v-timeline-content {
             display: flex;
             flex-direction: column;
             gap: 2px;
         }
+
         .v-label {
             font-size: 8px;
             font-weight: 800;
@@ -571,164 +511,95 @@
             color: var(--text-muted);
             letter-spacing: 0.5px;
         }
+
         .v-time {
             font-size: 11px;
             font-weight: 700;
             color: var(--text-main);
         }
+
         .v-timeline-node.highlighted .v-time {
             color: var(--cr-orange);
         }
 
-        /* 5. Glass Cards Grid (design-4) */
-        .seasonal-sheet:not(.design-4) .glass-cards-grid {
-            display: none !important;
-        }
-        .glass-cards-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        /* ==================== VARIATION B: Unified Platform + Timing Cards ==================== */
+
+        .metadata-card-b {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
             gap: 10px;
-            margin-top: 4px;
         }
-        .glass-card {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 10px;
-            padding: 8px 12px;
+
+        .meta-grid-b {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .meta-block-b {
             display: flex;
             flex-direction: column;
             gap: 2px;
-            transition: all 0.2s ease;
         }
-        .glass-card:hover {
-            border-color: rgba(244, 117, 33, 0.3);
-            background: rgba(244, 117, 33, 0.02);
-        }
-        .glass-card span {
+
+        .meta-label-b {
             font-size: 8px;
-            font-weight: 800;
+            font-weight: 900;
             text-transform: uppercase;
-            color: var(--text-muted);
+            color: rgba(255, 255, 255, 0.35);
             letter-spacing: 0.5px;
         }
-        .glass-card strong {
+
+        .meta-value-b {
             font-size: 11px;
-            font-weight: 700;
+            font-weight: 800;
             color: var(--text-main);
         }
 
-        /* 6. Chevron Flow Timing (design-5) */
-        .seasonal-sheet:not(.design-5) .chevron-flow-timeline {
-            display: none !important;
-        }
-        .chevron-flow-timeline {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 4px;
-            background: rgba(255, 255, 255, 0.01);
-            border: 1px solid rgba(255, 255, 255, 0.04);
+        .unified-platforms-card-b {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
             border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px; /* Generous gap between streaming platform rows */
+        }
+
+        .stream-card-row-b {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
             padding: 10px 12px;
         }
-        .chevron-node {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.04);
-            border-radius: 8px;
-            padding: 6px 4px;
-            transition: all 0.2s ease;
-        }
-        .chevron-node.active {
-            background: rgba(244, 117, 33, 0.06);
-            border-color: rgba(244, 117, 33, 0.3);
-        }
-        .chevron-label {
-            font-size: 8px;
-            font-weight: 800;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
-        }
-        .chevron-node.active .chevron-label {
-            color: var(--cr-orange);
-        }
-        .chevron-time {
-            font-size: 10px;
-            font-weight: 700;
-            color: var(--text-main);
-            margin-top: 1px;
-        }
-        .chevron-node.active .chevron-time {
-            color: #fff;
-        }
-        .chevron-arrow {
+
+        .stream-logo-wrapper-b {
             display: flex;
             align-items: center;
-            justify-content: center;
-            color: rgba(255, 255, 255, 0.15);
-        }
-        .chevron-arrow svg {
-            width: 14px;
-            height: 14px;
         }
 
-        /* 7. Stream-First Platforms (design-6) */
-        .seasonal-sheet:not(.design-6) .stream-first-platforms {
-            display: none !important;
-        }
-        .seasonal-sheet.design-6 .seasonal-focus-platforms {
-            display: none !important;
-        }
-        .stream-first-platforms {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            margin-top: 4px;
-            background: rgba(255, 255, 255, 0.01);
-            border: 1px solid rgba(255, 255, 255, 0.04);
-            border-radius: 12px;
-            padding: 10px;
-        }
-        .stream-first-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 6px 10px;
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.04);
-            border-radius: 8px;
-            transition: all 0.2s ease;
-        }
-        .stream-first-row:hover {
-            border-color: rgba(255, 255, 255, 0.08);
-            background: rgba(255, 255, 255, 0.04);
-        }
-        .stream-platform-header {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .stream-platform-header img {
+        .stream-logo-wrapper-b img {
             height: 18px;
             width: auto;
-            max-width: 80px;
+            max-width: 90px;
             object-fit: contain;
         }
-        .stream-badge-name {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-main);
-            display: none;
-        }
-        .stream-times {
+
+        .stream-timings-b {
             display: flex;
+            flex-wrap: wrap;
             gap: 6px;
         }
-        .stream-time-pill {
+
+        .stream-badge-b {
             font-size: 10px;
             padding: 4px 8px;
             border-radius: 6px;
@@ -736,24 +607,110 @@
             border: 1px solid rgba(255, 255, 255, 0.06);
             color: var(--text-muted);
         }
-        .stream-time-pill strong {
-            font-weight: 800;
+
+        .stream-badge-b strong {
             text-transform: uppercase;
             font-size: 8px;
             color: rgba(255, 255, 255, 0.4);
             margin-right: 4px;
         }
-        .stream-time-pill.active {
+
+        .stream-badge-b.active {
             background: rgba(244, 117, 33, 0.08);
             border-color: rgba(244, 117, 33, 0.3);
             color: var(--cr-orange);
         }
-        .stream-time-pill.active strong {
+
+        .stream-badge-b.active strong {
             color: var(--cr-orange);
         }
 
 
+        /* ==================== VARIATION C: Minimalist Divided Editorial ==================== */
+
+        .metadata-divided-c {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .meta-divided-row-c {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .meta-label-c {
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .meta-value-c {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .schedule-divided-c {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 14px;
+        }
+
+        .schedule-divided-header-c {
+            font-size: 9px;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.8px;
+            margin-bottom: 4px;
+        }
+
+        .schedule-divided-row-c {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            transition: all 0.2s ease;
+        }
+
+        .schedule-divided-row-c.active {
+            background: rgba(244, 117, 33, 0.06);
+            border-color: rgba(244, 117, 33, 0.28);
+        }
+
+        .schedule-label-c {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .schedule-divided-row-c.active .schedule-label-c {
+            color: var(--cr-orange);
+        }
+
+        .schedule-time-c {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .schedule-divided-row-c.active .schedule-time-c {
+            color: #fff;
+        }
+
+
         /* ==================== CONTROL PANEL WITH HOVER REACTION ==================== */
+
         .control-panel-container {
             position: absolute;
             top: 0;
@@ -780,7 +737,7 @@
     <!-- Hover-triggered control panel container -->
     <div class="control-panel-container">
         <div class="control-panel">
-            <button class="btn-trigger btn-design-toggle" style="background: #1a1c23; border: 1px solid rgba(255, 255, 255, 0.15);" onclick="toggleDesign()">Layout: 1/6 - Classic Grid</button>
+            <button class="btn-trigger btn-design-toggle" style="background: #1a1c23; border: 1px solid rgba(255, 255, 255, 0.15);" onclick="toggleDesign()">Layout: 1/3 - Asymmetric Magazine Panel</button>
             <button class="btn-trigger" onclick="toggleModal()">Toggle Slide Modal</button>
         </div>
     </div>
@@ -799,7 +756,7 @@
     <!-- Slide Modal Stage -->
     <div class="seasonal-stage detail-open" id="seasonal-stage">
         <div class="seasonal-focus" id="seasonal-focus">
-            <div class="seasonal-sheet design-1" id="seasonal-sheet">
+            <div class="seasonal-sheet design-a" id="seasonal-sheet">
                 <!-- Immersive Blurred Backdrop -->
                 <div class="sheet-backdrop"></div>
 
@@ -819,11 +776,11 @@
 
                 <!-- Right Side Detail Panel -->
                 <div class="seasonal-focus-body">
-                    <!-- Main Content Block -->
+                    <!-- Main Content Block (Left Column) -->
                     <div class="body-main-content">
                         <div class="seasonal-focus-kicker">Upcoming</div>
                         <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
-                        
+
                         <div class="seasonal-countdown" id="prototype-countdown">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                                 <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
@@ -831,121 +788,8 @@
                             Airing in 2d 6h 26m 8s
                         </div>
 
-                        <!-- 1. The Classic Grid (Design 1) -->
-                        <div class="seasonal-focus-meta">
-                            <div><span>Premiere</span>Oct 2026</div>
-                            <div><span>Raw JP</span>Wed 22:30</div>
-                            <div><span>Sub</span>Wed 23:00</div>
-                            <div><span>Dub</span>Thu 00:30</div>
-                            <div><span>Studio</span>White Fox</div>
-                            <div><span>Format</span>TV</div>
-                            <div><span>Expected</span>Ep 1 of 25</div>
-                            <div><span>Plan To Watch</span>142.5K</div>
-                        </div>
-                        
-                        <!-- 2. Clean Editorial Metadata Bar (Design 2 & 3) -->
-                        <div class="meta-info-bar">
-                            <div class="meta-info-item">
-                                <span>Premiere</span>
-                                <strong>Oct 2026</strong>
-                            </div>
-                            <div class="meta-info-item">
-                                <span>Studio</span>
-                                <strong>White Fox</strong>
-                            </div>
-                            <div class="meta-info-item">
-                                <span>Format</span>
-                                <strong>TV</strong>
-                            </div>
-                        </div>
-
-                        <!-- 3. Horizontal Release Timeline (Design 2 only) -->
-                        <div class="release-timeline">
-                            <div class="timeline-track"></div>
-                            <div class="timeline-node">
-                                <span class="timeline-dot"></span>
-                                <span class="timeline-label">Raw JP</span>
-                                <span class="timeline-time">Wed 22:30</span>
-                            </div>
-                            <div class="timeline-node highlighted">
-                                <span class="timeline-dot"></span>
-                                <span class="timeline-label">Subtitled</span>
-                                <span class="timeline-time">Wed 23:00</span>
-                            </div>
-                            <div class="timeline-node">
-                                <span class="timeline-dot"></span>
-                                <span class="timeline-label">Dubbed</span>
-                                <span class="timeline-time">Thu 00:30</span>
-                            </div>
-                        </div>
-
-                        <!-- 4. Glass Cards Grid (Design 4 only) -->
-                        <div class="glass-cards-grid">
-                            <div class="glass-card">
-                                <span>Premiere</span>
-                                <strong>Oct 2026</strong>
-                            </div>
-                            <div class="glass-card">
-                                <span>Studio</span>
-                                <strong>White Fox</strong>
-                            </div>
-                            <div class="glass-card">
-                                <span>Format</span>
-                                <strong>TV</strong>
-                            </div>
-                            <div class="glass-card">
-                                <span>Expected</span>
-                                <strong>Ep 1 of 25</strong>
-                            </div>
-                        </div>
-
-                        <!-- 5. Chevron Flow Timing (Design 5 only) -->
-                        <div class="chevron-flow-timeline">
-                            <div class="chevron-node">
-                                <span class="chevron-label">Raw JP</span>
-                                <span class="chevron-time">Wed 22:30</span>
-                            </div>
-                            <div class="chevron-arrow">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg>
-                            </div>
-                            <div class="chevron-node active">
-                                <span class="chevron-label">Subtitled</span>
-                                <span class="chevron-time">Wed 23:00</span>
-                            </div>
-                            <div class="chevron-arrow">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg>
-                            </div>
-                            <div class="chevron-node">
-                                <span class="chevron-label">Dubbed</span>
-                                <span class="chevron-time">Thu 00:30</span>
-                            </div>
-                        </div>
-
-                        <!-- 6. Stream-First Platform & Schedule Rows (Design 6 only) -->
-                        <div class="stream-first-platforms">
-                            <div class="stream-first-row">
-                                <div class="stream-platform-header">
-                                    <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
-                                    <span class="stream-badge-name">Crunchyroll</span>
-                                </div>
-                                <div class="stream-times">
-                                    <span class="stream-time-pill active"><strong>Sub:</strong> Wed 23:00</span>
-                                    <span class="stream-time-pill"><strong>Dub:</strong> Thu 00:30</span>
-                                </div>
-                            </div>
-                            <div class="stream-first-row">
-                                <div class="stream-platform-header">
-                                    <img src="icons/netflix-logo-icon.svg" alt="Netflix">
-                                    <span class="stream-badge-name">Netflix</span>
-                                </div>
-                                <div class="stream-times">
-                                    <span class="stream-time-pill"><strong>Raw:</strong> Wed 22:30</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Default Platforms row (Design 1, 2, 3, 4, 5) -->
-                        <div class="seasonal-focus-platforms">
+                        <!-- Spacious Platforms Row (Design A & C only) -->
+                        <div class="main-platforms-row design-a-only design-c-only">
                             <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
                                 <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
                                 <span>Crunchyroll</span>
@@ -963,7 +807,7 @@
                             <span>Fantasy</span>
                         </div>
 
-                        <!-- Expanded long descriptions to trigger scrolling for physics/overscroll simulation testing -->
+                        <!-- Expanded long descriptions to trigger scrolling -->
                         <div class="seasonal-description">
                             <p>Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny, confronting his past and trying to rally allies in a city submerged in watery chaos.</p>
 
@@ -973,10 +817,32 @@
                         </div>
                     </div>
 
-                    <!-- Right Column (Vertical Schedule Card for Design 3 sidebar) -->
+                    <!-- Sidebar Panel (Right Column) -->
                     <div class="body-side-panel">
-                        <div class="vertical-timeline-card">
-                            <div class="card-title">Airing Schedule</div>
+
+                        <!-- VARIATION A: Asymmetric Magazine Panel (Design A only) -->
+                        <div class="metadata-card-a design-a-only">
+                            <div class="card-title">Production Details</div>
+                            <div class="meta-row-a">
+                                <span class="meta-label-a">Premiere</span>
+                                <span class="meta-value-a">Oct 2026</span>
+                            </div>
+                            <div class="meta-row-a">
+                                <span class="meta-label-a">Studio</span>
+                                <span class="meta-value-a">White Fox</span>
+                            </div>
+                            <div class="meta-row-a">
+                                <span class="meta-label-a">Format</span>
+                                <span class="meta-value-a">TV</span>
+                            </div>
+                            <div class="meta-row-a">
+                                <span class="meta-label-a">Expected</span>
+                                <span class="meta-value-a">Ep 1 of 25</span>
+                            </div>
+                        </div>
+
+                        <div class="timeline-card-a design-a-only">
+                            <div class="card-title">Release Timeline</div>
                             <div class="vertical-timeline">
                                 <div class="v-timeline-node">
                                     <div class="v-timeline-dot"></div>
@@ -1001,9 +867,88 @@
                                 </div>
                             </div>
                         </div>
+
+
+                        <!-- VARIATION B: Unified Platform + Timing Cards (Design B only) -->
+                        <div class="metadata-card-b design-b-only">
+                            <div class="card-title">Show Details</div>
+                            <div class="meta-grid-b">
+                                <div class="meta-block-b">
+                                    <span class="meta-label-b">Premiere</span>
+                                    <strong class="meta-value-b">Oct 2026</strong>
+                                </div>
+                                <div class="meta-block-b">
+                                    <span class="meta-label-b">Studio</span>
+                                    <strong class="meta-value-b">White Fox</strong>
+                                </div>
+                                <div class="meta-block-b">
+                                    <span class="meta-label-b">Format</span>
+                                    <strong class="meta-value-b">TV</strong>
+                                </div>
+                                <div class="meta-block-b">
+                                    <span class="meta-label-b">Expected</span>
+                                    <strong class="meta-value-b">Ep 1 of 25</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="unified-platforms-card-b design-b-only">
+                            <div class="card-title">Where to Watch</div>
+                            <div class="stream-card-row-b">
+                                <div class="stream-logo-wrapper-b">
+                                    <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
+                                </div>
+                                <div class="stream-timings-b">
+                                    <span class="stream-badge-b active"><strong>Sub</strong> Wed 23:00</span>
+                                    <span class="stream-badge-b"><strong>Dub</strong> Thu 00:30</span>
+                                </div>
+                            </div>
+                            <div class="stream-card-row-b">
+                                <div class="stream-logo-wrapper-b">
+                                    <img src="icons/netflix-logo-icon.svg" alt="Netflix">
+                                </div>
+                                <div class="stream-timings-b">
+                                    <span class="stream-badge-b"><strong>Raw</strong> Wed 22:30</span>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <!-- VARIATION C: Minimalist Divided Editorial (Design C only) -->
+                        <div class="metadata-divided-c design-c-only">
+                            <div class="meta-divided-row-c">
+                                <span class="meta-label-c">Premiere</span>
+                                <strong class="meta-value-c">Oct 2026</strong>
+                            </div>
+                            <div class="meta-divided-row-c">
+                                <span class="meta-label-c">Studio</span>
+                                <strong class="meta-value-c">White Fox</strong>
+                            </div>
+                            <div class="meta-divided-row-c">
+                                <span class="meta-label-c">Format</span>
+                                <strong class="meta-value-c">TV show</strong>
+                            </div>
+                        </div>
+
+                        <div class="schedule-divided-c design-c-only">
+                            <div class="schedule-divided-header-c">Airing Schedule</div>
+                            <div class="schedule-divided-row-c">
+                                <span class="schedule-label-c">Raw JP</span>
+                                <span class="schedule-time-c">Wed 22:30</span>
+                            </div>
+                            <div class="schedule-divided-row-c active">
+                                <span class="schedule-label-c">Subtitled</span>
+                                <span class="schedule-time-c">Wed 23:00</span>
+                            </div>
+                            <div class="schedule-divided-row-c">
+                                <span class="schedule-label-c">Dubbed</span>
+                                <span class="schedule-time-c">Thu 00:30</span>
+                            </div>
+                        </div>
+
                     </div>
 
-                    <!-- Plan Slider -->
+                    <!-- Slider (direct child of body, spans full width) -->
                     <div class="seasonal-plan-slider"></div>
                 </div>
             </div>
@@ -1015,18 +960,15 @@
         const focus = document.getElementById('seasonal-focus');
         const sheet = document.getElementById('seasonal-sheet');
         const backBtn = document.getElementById('seasonal-focus-back');
-        
+
         let seasonalSheetOverscroll = 0;
         let seasonalGlowTimeout = null;
 
-        // Layout definitions - 6 distinct layouts
+        // Layout definitions - 3 unique Variations of Two-Column Sidebar Split
         const designs = [
-            { id: 'design-1', name: '1/6: Classic Grid (Original)' },
-            { id: 'design-2', name: '2/6: Editorial Specs + Airing Timeline' },
-            { id: 'design-3', name: '3/6: Two-Column Sidebar Split' },
-            { id: 'design-4', name: '4/6: Glass Cards Grid (Modern 2x2)' },
-            { id: 'design-5', name: '5/6: Chevron Flow Timing (Flow Chart)' },
-            { id: 'design-6', name: '6/6: Stream-First Platform Row' }
+            { id: 'design-a', name: '1/3: Asymmetric Magazine Panel' },
+            { id: 'design-b', name: '2/3: Unified Platform + Timing Cards' },
+            { id: 'design-c', name: '3/3: Minimalist Divided Editorial' }
         ];
         let currentDesignIndex = 0;
 
@@ -1074,7 +1016,7 @@
 
             if (body.scrollTop <= 0 && event.deltaY < 0) {
                 seasonalSheetOverscroll += Math.abs(event.deltaY);
-                
+
                 if (sheet) {
                     const translateOffset = Math.min(seasonalSheetOverscroll * 0.35, 25);
                     sheet.style.transition = 'transform 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
