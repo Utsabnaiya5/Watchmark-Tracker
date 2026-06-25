@@ -2117,10 +2117,10 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
     let checked = 0;
     let updated = 0;
 
-    for (const [seriesId, entry] of Object.entries(memory)) {
-        if (!entry || isHiddenEntry(entry) || entry.status === 'completed') continue;
-        if (!entry.airing && entry.status !== 'RELEASING' && !entry.is_delayed) continue;
-        if (activeSeriesIds.size > 0 && entry.cr_series_id && !activeSeriesIds.has(entry.cr_series_id) && !taskSeriesIds.has(seriesId) && !entry.is_delayed) continue;
+    const promises = Object.entries(memory).map(async ([seriesId, entry]) => {
+        if (!entry || isHiddenEntry(entry) || entry.status === 'completed') return null;
+        if (!entry.airing && entry.status !== 'RELEASING' && !entry.is_delayed) return null;
+        if (activeSeriesIds.size > 0 && entry.cr_series_id && !activeSeriesIds.has(entry.cr_series_id) && !taskSeriesIds.has(seriesId) && !entry.is_delayed) return null;
 
         emitAiringPillTrace('timetable-check-start', seriesId, entry, {
             timetableRowsAvailable: rows.length,
@@ -2169,7 +2169,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
                 delayDetected: false,
                 reason: 'no_anime_schedule_timetable_match'
             });
-            continue;
+            return null;
         }
 
         const upcomingDelay = getAnimeScheduleUpcomingDelayFromRows(matchedRows, nowUnix);
@@ -2215,7 +2215,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
                 console.warn("AnimeSchedule finale release-page fallback skipped:", entry.title || seriesId, error?.message || error);
             }
         }
-        if (!upcomingDelay && !hadStoredDelay && !finalePreview && !staleFinaleToday) continue;
+        if (!upcomingDelay && !hadStoredDelay && !finalePreview && !staleFinaleToday) return null;
         const storedDelayedUntil = getUnixTimestamp(entry.anime_schedule_delayed_until);
         if (
             upcomingDelay
@@ -2226,21 +2226,22 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
             && entry.anime_schedule_delay_kind
             && !finalePreview
         ) {
-            continue;
+            return null;
         }
 
-        checked++;
+        let isChecked = true;
+        let isUpdated = false;
         try {
             if (finalePreview && applyAnimeScheduleFinalePreviewState(entry, finalePreview)) {
-                updated++;
+                isUpdated = true;
             } else if (staleFinaleToday && clearAnimeScheduleFinaleTodayState(entry, nowUnix)) {
-                updated++;
+                isUpdated = true;
             }
             const anime = await fetchAnimeScheduleAnime(entry);
             const state = getAnimeScheduleAiringState(anime, entry);
             if (state?.isDelayed) {
                 applyAnimeScheduleState(entry, state, [entry.eps]);
-                updated++;
+                isUpdated = true;
             } else if (hadStoredDelay && !upcomingDelay) {
                 clearAnimeScheduleDelayState(entry);
                 entry.anime_schedule_status = state?.status || entry.anime_schedule_status || null;
@@ -2248,7 +2249,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
                     entry.broadcast = state.label;
                     entry.broadcast_source = 'anime_schedule';
                 }
-                updated++;
+                isUpdated = true;
             }
             emitAiringPillTrace('precheck-result', seriesId, entry, {
                 finaleApplied: Boolean(finalePreview),
@@ -2259,6 +2260,17 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
             });
         } catch (error) {
             console.warn("AnimeSchedule timetable precheck item skipped:", entry.title || seriesId, error?.message || error);
+            isChecked = false;
+        }
+
+        return { isChecked, isUpdated };
+    });
+
+    const results = await Promise.all(promises);
+    for (const res of results) {
+        if (res) {
+            if (res.isChecked) checked++;
+            if (res.isUpdated) updated++;
         }
     }
 
