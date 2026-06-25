@@ -1008,6 +1008,30 @@
             70% { left: 0%; opacity: 0; transform: scale(0.8) rotate(180deg); filter: drop-shadow(0 0 0px #fff); }
             100% { left: 0%; opacity: 0; }
         }
+        .seasonal-overscroll-glow {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            transition: height 0.1s ease-out, opacity 0.1s ease-out;
+            opacity: 0;
+        }
+        .seasonal-overscroll-glow-arc {
+            width: 200%;
+            height: 100px;
+            background: radial-gradient(ellipse at top, rgba(0, 168, 255, 0.45) 0%, rgba(0, 168, 255, 0.15) 45%, rgba(0, 0, 0, 0) 70%);
+            border-radius: 0 0 100% 100%;
+            transform: scaleY(0);
+            transform-origin: top;
+            transition: transform 0.1s ease-out;
+        }
         .seasonal-plan-slider.added.deleting {
             background: 
               linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, transparent 100%) no-repeat,
