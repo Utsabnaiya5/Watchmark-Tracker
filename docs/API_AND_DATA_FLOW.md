@@ -171,9 +171,27 @@ Some first-episode payloads contain `sequence_number: 0` and
 `episode_number: 1`. A non-positive sequence number is not usable absolute
 progress and must fall back to `episode_number`. For an airing title whose total
 is still unknown, completing that episode produces `watching 1/?`; it is not
-evidence that the series itself is completed. The Sync fast-cache path also
-reconciles forward relative progress so a previously stored `completed 0/?`
-entry repairs itself on the next Sync.
+evidence that the series itself is completed. The Sync fast-cache path detects
+forward relative progress without persisting it before the account push, so a
+previously stored `completed 0/?` entry repairs itself on the next Sync.
+
+Extracted Crunchyroll progress remains provisional until `pushSyncUpdate()`
+succeeds. Do not eagerly copy it into `syncMemory`, because later cache checks
+would then mistake an unpushed local value for remote account state. Successful
+manual Sync writes an account-sync fingerprint:
+
+```text
+account_sync_version
+account_synced_eps
+account_synced_status
+account_synced_mode
+account_synced_at
+```
+
+Both fast-cache guards require this fingerprint to match the intended update.
+Older entries without it are pushed once, which repairs any local MAL/AniList
+drift caused by previous eager reconciliation. In `both` mode, either service
+failing prevents the fingerprint from being written.
 
 On finale day, AniList or AnimeSchedule may report the title as finished before
 the Crunchyroll release lookup runs. Crunchyroll-mode logic must still check a

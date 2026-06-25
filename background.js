@@ -853,6 +853,32 @@ async function deleteFromServices(mal_id, anilist_id) {
     
     if (errors.length > 0) throw new Error(errors.join(" | "));
 }
+const ACCOUNT_SYNC_STATE_VERSION = 1;
+
+function hasConfirmedAccountSync(entry, eps, status, mode) {
+    if (status === 'select') return true;
+    if (!entry || entry.account_sync_version !== ACCOUNT_SYNC_STATE_VERSION) return false;
+
+    const confirmedEps = getFiniteEpisodeNumber(entry.account_synced_eps);
+    const expectedEps = getFiniteEpisodeNumber(eps);
+    const sameProgress = confirmedEps !== null && expectedEps !== null
+        ? confirmedEps === expectedEps
+        : entry.account_synced_eps === eps;
+
+    return sameProgress
+        && String(entry.account_synced_status || '') === String(status || '')
+        && String(entry.account_synced_mode || '') === String(mode || '');
+}
+
+function markConfirmedAccountSync(entry, eps, status, mode) {
+    if (!entry || status === 'select') return;
+    entry.account_sync_version = ACCOUNT_SYNC_STATE_VERSION;
+    entry.account_synced_eps = eps;
+    entry.account_synced_status = status;
+    entry.account_synced_mode = mode;
+    entry.account_synced_at = Date.now();
+}
+
 async function pushSyncUpdate(anilist_id, mal_id, eps, status, score) {
     if (status === 'select') {
         console.log("[Sync Engine] Account update skipped for local-only Select status.", { anilist_id, mal_id, eps, status, score });
@@ -926,7 +952,7 @@ async function pushSyncUpdate(anilist_id, mal_id, eps, status, score) {
         }
     }
 
-    if (errors.length > 0 && results.length === 0) throw new Error(errors.join(" | "));
+    if (errors.length > 0) throw new Error(errors.join(" | "));
     return results;
 }
 
@@ -1493,37 +1519,12 @@ function getTaskLocalWatchedProgress(task, animeData) {
     return null;
 }
 
-function reconcileCachedTaskProgress(entry, task, crWatched) {
+function hasForwardCachedTaskProgress(entry, task) {
     if (!entry || !task) return false;
 
     const taskWatched = getTaskLocalWatchedProgress(task, entry);
     const storedWatched = getFiniteEpisodeNumber(entry.eps);
-    let changed = false;
-
-    if (taskWatched !== null && (storedWatched === null || taskWatched > storedWatched)) {
-        entry.eps = taskWatched;
-        changed = true;
-
-        const crunchyrollWatched = getFiniteEpisodeNumber(crWatched);
-        if (crunchyrollWatched !== null) {
-            entry.cr_eps = crunchyrollWatched;
-            entry.offset = crunchyrollWatched - taskWatched;
-            delete entry.needs_offset_calc;
-        }
-    }
-
-    const total = getFiniteEpisodeNumber(entry.total_eps);
-    if (
-        total === null
-        && entry.status === 'completed'
-        && !entry.status_locked
-        && isAiringCandidateForEpisodeAlerts(entry)
-    ) {
-        entry.status = 'watching';
-        changed = true;
-    }
-
-    return changed;
+    return taskWatched !== null && (storedWatched === null || taskWatched > storedWatched);
 }
 
 function setNewEpisodeState(animeData, latestEpisode, progressCandidates, source = null) {
@@ -6746,6 +6747,8 @@ async function startQueueWorker(options = {}) {
     syncCancelRequested = false;
     const workerRunId = ++syncWorkerRunId;
     const shouldStopSyncWorker = () => syncCancelRequested || workerRunId !== syncWorkerRunId;
+    const workerPrefs = await chrome.storage.local.get('sync_mode');
+    const workerAccountSyncMode = workerPrefs.sync_mode || 'mal';
 
     while (processQueue.length > 0 && !shouldStopSyncWorker()) {
         const task = processQueue.shift(); 
@@ -6762,10 +6765,9 @@ async function startQueueWorker(options = {}) {
         let hasChanges = false;
         if (mem) {
             const identityChanged = applyCrunchyrollTaskIdentity(mem, task);
-            const progressChanged = reconcileCachedTaskProgress(mem, task, crWatched);
-            const completionChanged = normalizeCompletedUserStatus(mem);
-            if (identityChanged || progressChanged || completionChanged) {
-                hasChanges = true;
+            const progressChanged = hasForwardCachedTaskProgress(mem, task);
+            hasChanges = progressChanged;
+            if (identityChanged) {
                 syncMemory[baseSeriesId] = mem;
                 chrome.storage.local.set({ syncMemory: syncMemory });
             }
@@ -6799,7 +6801,14 @@ async function startQueueWorker(options = {}) {
             continue;
         }
 
-        if (!hasChanges && mem && mem.cr_eps !== undefined && mem.cr_eps === crWatched && mem.status === expectedStatus) {
+        if (
+            !hasChanges
+            && mem
+            && mem.cr_eps !== undefined
+            && mem.cr_eps === crWatched
+            && mem.status === expectedStatus
+            && hasConfirmedAccountSync(mem, mem.eps, expectedStatus, workerAccountSyncMode)
+        ) {
             if (!mem.anilist_id && mem.mal_id) {
                 executeAniListQuery(`query ($id: Int) { Media(idMal: $id, type: ANIME) { id } }`, { id: parseInt(mem.mal_id) })
                     .then(data => {
@@ -7198,7 +7207,12 @@ async function startQueueWorker(options = {}) {
             : animeData.eps === finalWatched;
         const isSameStatus = String(animeData.status || '') === String(finalStatus || '');
         
-        if (isSameEps && isSameStatus && syncMemory[seriesId]) {
+        if (
+            isSameEps
+            && isSameStatus
+            && syncMemory[seriesId]
+            && hasConfirmedAccountSync(previousEntry || animeData, finalWatched, finalStatus, workerAccountSyncMode)
+        ) {
             stats.skipped++; 
             syncSessionState.stats = stats;
             let didSilentFetch = false; 
@@ -7513,6 +7527,7 @@ async function startQueueWorker(options = {}) {
                 sequel_hint: isSpecialLikeTask ? null : (previousEntry?.sequel_hint || syncMemory[seriesId]?.sequel_hint),
                 watch_order_hint: isSpecialLikeTask ? null : (previousEntry?.watch_order_hint || syncMemory[seriesId]?.watch_order_hint)
             };
+            markConfirmedAccountSync(syncMemory[seriesId], finalWatched, finalStatus, workerAccountSyncMode);
             if (manualMigration) {
                 syncMemory[seriesId] = mergeManualEntryIntoCrunchyrollEntry(syncMemory[seriesId], manualMigration.entry);
                 removeMigratedManualEntry(manualMigration);
