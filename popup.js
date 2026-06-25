@@ -2653,6 +2653,11 @@ function closeSeasonalFocus() {
         btnSeasonalRefresh?.focus?.({ preventScroll: true });
     }
     if (seasonalStage) seasonalStage.classList.remove('detail-open');
+    const sheet = seasonalFocus?.querySelector('.seasonal-sheet');
+    if (sheet) {
+        sheet.style.transform = '';
+        sheet.style.transition = '';
+    }
     if (seasonalFocus) {
         seasonalFocus.setAttribute('aria-hidden', 'true');
         seasonalFocus.setAttribute('inert', '');
@@ -3109,30 +3114,19 @@ seasonalFocus?.addEventListener('wheel', (event) => {
     if (!selectedSeasonalId || !seasonalStage?.classList.contains('detail-open')) return;
     const body = event.target.closest('.seasonal-focus-body');
     if (!body) return;
-    let glowEl = body.querySelector('.seasonal-overscroll-glow');
+    const sheet = body.closest('.seasonal-sheet');
     if (body.scrollTop <= 0 && event.deltaY < 0) {
         seasonalSheetOverscroll += Math.abs(event.deltaY);
-        if (!glowEl) {
-            glowEl = document.createElement('div');
-            glowEl.className = 'seasonal-overscroll-glow';
-            glowEl.innerHTML = '<div class="seasonal-overscroll-glow-arc"></div>';
-            body.appendChild(glowEl);
+        if (sheet) {
+            const translateOffset = Math.min(seasonalSheetOverscroll * 0.35, 25);
+            sheet.style.transition = 'none';
+            sheet.style.transform = `translateY(${translateOffset}px)`;
         }
-        const arc = glowEl.querySelector('.seasonal-overscroll-glow-arc');
-        const ratio = Math.min(seasonalSheetOverscroll / 70, 1);
-        glowEl.style.height = `${Math.min(seasonalSheetOverscroll * 0.6, 32)}px`;
-        glowEl.style.opacity = `${ratio}`;
-        if (arc) {
-            arc.style.transform = `scaleY(${ratio})`;
-        }
-
         clearTimeout(seasonalGlowTimeout);
         seasonalGlowTimeout = setTimeout(() => {
-            if (glowEl) {
-                glowEl.style.height = '0px';
-                glowEl.style.opacity = '0';
-                const arcEl = glowEl.querySelector('.seasonal-overscroll-glow-arc');
-                if (arcEl) arcEl.style.transform = 'scaleY(0)';
+            if (sheet) {
+                sheet.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
+                sheet.style.transform = 'translateY(0)';
             }
             seasonalSheetOverscroll = 0;
         }, 150);
@@ -3141,21 +3135,13 @@ seasonalFocus?.addEventListener('wheel', (event) => {
             event.preventDefault();
             clearTimeout(seasonalGlowTimeout);
             seasonalSheetOverscroll = 0;
-            if (glowEl) {
-                glowEl.style.height = '0px';
-                glowEl.style.opacity = '0';
-                const arcEl = glowEl.querySelector('.seasonal-overscroll-glow-arc');
-                if (arcEl) arcEl.style.transform = 'scaleY(0)';
-            }
             closeSeasonalFocus();
         }
     } else {
         seasonalSheetOverscroll = 0;
-        if (glowEl) {
-            glowEl.style.height = '0px';
-            glowEl.style.opacity = '0';
-            const arc = glowEl.querySelector('.seasonal-overscroll-glow-arc');
-            if (arc) arc.style.transform = 'scaleY(0)';
+        if (sheet && sheet.style.transform && sheet.style.transform !== 'translateY(0px)') {
+            sheet.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
+            sheet.style.transform = 'translateY(0)';
         }
     }
 }, { passive: false });
