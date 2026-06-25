@@ -178,20 +178,11 @@ previously stored `completed 0/?` entry repairs itself on the next Sync.
 Extracted Crunchyroll progress remains provisional until `pushSyncUpdate()`
 succeeds. Do not eagerly copy it into `syncMemory`, because later cache checks
 would then mistake an unpushed local value for remote account state. Successful
-manual Sync writes an account-sync fingerprint:
-
-```text
-account_sync_version
-account_synced_eps
-account_synced_status
-account_synced_mode
-account_synced_at
-```
-
-Both fast-cache guards require this fingerprint to match the intended update.
-Older entries without it are pushed once, which repairs any local MAL/AniList
-drift caused by previous eager reconciliation. In `both` mode, either service
-failing prevents the fingerprint from being written.
+manual Sync saves the new local progress only after the account request
+resolves. A forward Crunchyroll progress change bypasses both cache guards and
+reaches `pushSyncUpdate()`; unchanged entries remain `Up To Date` and are not
+mass-pushed during migration. In `both` mode, either service failing prevents
+the new local progress from being saved.
 
 On finale day, AniList or AnimeSchedule may report the title as finished before
 the Crunchyroll release lookup runs. Crunchyroll-mode logic must still check a
