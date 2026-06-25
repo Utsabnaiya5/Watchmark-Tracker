@@ -145,10 +145,10 @@
         .seasonal-focus-body {
             flex-grow: 1;
             min-width: 0;
-            padding: 24px 20px 18px; /* Slightly more top space */
-            display: grid;
-            grid-template-columns: 1.12fr 0.88fr; /* Spacious two column split */
-            gap: 22px;
+            padding: 26px 20px 18px; /* Balanced spacing */
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
             overflow-y: auto;
             position: relative;
             z-index: 2;
@@ -198,7 +198,15 @@
             stroke: currentColor;
         }
 
-        /* Title block styling */
+        /* ==================== GLOBAL TOP HEADER (Symmetry Solution) ==================== */
+        .modal-global-header {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
         .seasonal-focus-kicker {
             color: var(--cr-orange);
             font-size: 9px;
@@ -226,28 +234,75 @@
             color: var(--text-main);
         }
 
+        /* Netflix-style horizontal spec row */
+        .header-spec-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 2px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .spec-match {
+            color: #46d369; /* Netflix style green match score */
+            font-weight: 800;
+        }
+
+        .spec-badge {
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+            padding: 1px 4px;
+            font-size: 9px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .spec-item {
+            font-weight: 600;
+        }
+
         .seasonal-countdown {
             font-size: 11px;
             color: var(--cr-orange);
             font-weight: 900;
             line-height: 1.25;
             margin-top: 2px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
         }
 
-        /* Spacious Main platforms row (no longer cramped) */
+        /* ==================== LOWER SPLIT PANEL ==================== */
+        .modal-split-columns {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr; /* Spacious sidebar balance */
+            gap: 22px;
+            align-items: start;
+        }
+
+        /* Left Column */
+        .body-main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        /* Spacious platform badges */
         .main-platforms-row {
             display: flex;
             gap: 10px;
-            margin-top: 4px;
+            margin-top: 2px;
         }
 
         .platform-badge {
             display: inline-flex;
             align-items: center;
-            gap: 8px; /* increased gap */
+            gap: 8px;
             background: rgba(255, 255, 255, 0.04);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 7px 14px; /* spacious padding */
+            padding: 7px 14px;
             border-radius: 8px;
             font-size: 10px;
             font-weight: 700;
@@ -272,30 +327,11 @@
             border-color: rgba(229, 9, 20, 0.3);
         }
 
-        /* Genres */
-        .seasonal-genres {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-top: 2px;
-        }
-
-        .seasonal-genres span {
-            border: 1px solid rgba(244, 117, 33, 0.3);
-            color: var(--cr-orange);
-            background: rgba(244, 117, 33, 0.08);
-            border-radius: 999px;
-            padding: 4px 8px;
-            font-size: 9px;
-            font-weight: 900;
-        }
-
-        /* Description */
+        /* Description styling */
         .seasonal-description {
             font-size: 11px;
             line-height: 1.5;
             color: var(--text-muted);
-            margin: 2px 0;
             display: flex;
             flex-direction: column;
             gap: 8px;
@@ -306,25 +342,16 @@
             text-align: justify;
         }
 
-        /* Direct child layout grid items */
-        .body-main-content {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            grid-column: 1;
-        }
-
+        /* Right Column */
         .body-side-panel {
             display: flex;
             flex-direction: column;
-            gap: 16px; /* generous block spacing */
-            grid-column: 2;
+            gap: 16px;
         }
 
         /* Core slider details styles */
         .seasonal-plan-slider {
-            grid-column: 1 / span 2; /* spans both columns cleanly */
-            margin-top: auto;
+            margin-top: 8px;
             width: 100%;
             min-height: 48px;
             border: 1px solid rgba(244, 117, 33, 0.6);
@@ -379,7 +406,7 @@
         .seasonal-sheet.design-a .design-a-only {
             display: block !important;
         }
-        .seasonal-sheet.design-a .design-a-only.main-platforms-row {
+        .seasonal-sheet.design-a .design-a-only.netflix-sidebar-info {
             display: flex !important;
         }
 
@@ -387,7 +414,7 @@
         .seasonal-sheet.design-b .design-b-only {
             display: block !important;
         }
-        .seasonal-sheet.design-b .design-b-only.unified-platforms-card-b {
+        .seasonal-sheet.design-b .design-b-only.sidebar-cards-stack {
             display: flex !important;
         }
 
@@ -395,27 +422,96 @@
         .seasonal-sheet.design-c .design-c-only {
             display: block !important;
         }
-        .seasonal-sheet.design-c .design-c-only.main-platforms-row {
-            display: flex !important;
-        }
-        .seasonal-sheet.design-c .design-c-only.metadata-divided-c {
-            display: flex !important;
-        }
-        .seasonal-sheet.design-c .design-c-only.schedule-divided-c {
-            display: flex !important;
+        .seasonal-sheet.design-c .design-c-only.tabular-specs-card {
+            display: block !important;
         }
 
 
-        /* ==================== VARIATION A: Asymmetric Magazine Panel ==================== */
+        /* ==================== DESIGN A: Netflix Cast/About Slate ==================== */
 
-        .metadata-card-a {
+        .netflix-sidebar-info {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            padding: 4px 0;
+        }
+
+        .netflix-list-item {
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        .netflix-label {
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-right: 4px;
+        }
+
+        .netflix-value {
+            color: var(--text-main);
+            font-weight: 400;
+        }
+
+        .schedule-list-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .netflix-schedule-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+
+        .netflix-sched-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sched-lang {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .netflix-sched-row.active .sched-lang {
+            color: var(--cr-orange);
+            font-weight: 700;
+        }
+
+        .sched-time {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .netflix-sched-row.active .sched-time {
+            color: #fff;
+        }
+
+
+        /* ==================== DESIGN B: Divided Specs + Timeline Cards ==================== */
+
+        .sidebar-cards-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .glass-card-b {
             background: rgba(255, 255, 255, 0.02);
             border: 1px solid rgba(255, 255, 255, 0.05);
             border-radius: 12px;
-            padding: 14px;
+            padding: 12px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
         }
 
         .card-title {
@@ -425,17 +521,17 @@
             letter-spacing: 0.8px;
             color: var(--text-muted);
             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-            padding-bottom: 6px;
-            margin-bottom: 4px;
+            padding-bottom: 4px;
+            margin-bottom: 2px;
         }
 
-        .meta-row-a {
+        .meta-row-b {
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
 
-        .meta-label-a {
+        .meta-lbl-b {
             font-size: 8px;
             font-weight: 900;
             text-transform: uppercase;
@@ -443,23 +539,16 @@
             letter-spacing: 0.5px;
         }
 
-        .meta-value-a {
+        .meta-val-b {
             font-size: 11px;
             font-weight: 800;
             color: var(--text-main);
         }
 
-        .timeline-card-a {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 12px;
-            padding: 14px;
-        }
-
         .vertical-timeline {
             display: flex;
             flex-direction: column;
-            gap: 14px; /* increased timing gaps */
+            gap: 12px;
             position: relative;
             padding-left: 14px;
         }
@@ -523,194 +612,60 @@
         }
 
 
-        /* ==================== VARIATION B: Unified Platform + Timing Cards ==================== */
+        /* ==================== DESIGN C: Tabular Specs List ==================== */
 
-        .metadata-card-b {
+        .tabular-specs-card {
             background: rgba(255, 255, 255, 0.02);
             border: 1px solid rgba(255, 255, 255, 0.05);
             border-radius: 12px;
             padding: 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
         }
 
-        .meta-grid-b {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
-        }
-
-        .meta-block-b {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .meta-label-b {
-            font-size: 8px;
-            font-weight: 900;
-            text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.35);
-            letter-spacing: 0.5px;
-        }
-
-        .meta-value-b {
-            font-size: 11px;
-            font-weight: 800;
-            color: var(--text-main);
-        }
-
-        .unified-platforms-card-b {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 12px;
-            padding: 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px; /* Generous gap between streaming platform rows */
-        }
-
-        .stream-card-row-b {
+        .specs-table-c {
             display: flex;
             flex-direction: column;
             gap: 8px;
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.04);
-            border-radius: 8px;
-            padding: 10px 12px;
         }
 
-        .stream-logo-wrapper-b {
+        .specs-row-c {
             display: flex;
+            justify-content: space-between;
             align-items: center;
-        }
-
-        .stream-logo-wrapper-b img {
-            height: 18px;
-            width: auto;
-            max-width: 90px;
-            object-fit: contain;
-        }
-
-        .stream-timings-b {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-
-        .stream-badge-b {
-            font-size: 10px;
-            padding: 4px 8px;
+            padding: 6px 10px;
             border-radius: 6px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            color: var(--text-muted);
-        }
-
-        .stream-badge-b strong {
-            text-transform: uppercase;
-            font-size: 8px;
-            color: rgba(255, 255, 255, 0.4);
-            margin-right: 4px;
-        }
-
-        .stream-badge-b.active {
-            background: rgba(244, 117, 33, 0.08);
-            border-color: rgba(244, 117, 33, 0.3);
-            color: var(--cr-orange);
-        }
-
-        .stream-badge-b.active strong {
-            color: var(--cr-orange);
-        }
-
-
-        /* ==================== VARIATION C: Minimalist Divided Editorial ==================== */
-
-        .metadata-divided-c {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            padding-bottom: 14px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        .meta-divided-row-c {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .meta-label-c {
-            font-size: 9px;
-            font-weight: 800;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
-        }
-
-        .meta-value-c {
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .schedule-divided-c {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            padding-top: 14px;
-        }
-
-        .schedule-divided-header-c {
-            font-size: 9px;
-            font-weight: 900;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            letter-spacing: 0.8px;
-            margin-bottom: 4px;
-        }
-
-        .schedule-divided-row-c {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 12px;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.04);
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(255, 255, 255, 0.02);
             transition: all 0.2s ease;
         }
 
-        .schedule-divided-row-c.active {
-            background: rgba(244, 117, 33, 0.06);
-            border-color: rgba(244, 117, 33, 0.28);
+        .specs-row-c.active {
+            background: rgba(244, 117, 33, 0.04);
+            border-color: rgba(244, 117, 33, 0.2);
         }
 
-        .schedule-label-c {
-            font-size: 11px;
-            font-weight: 700;
+        .specs-lbl-c {
+            font-size: 10px;
+            font-weight: 600;
             color: var(--text-muted);
         }
 
-        .schedule-divided-row-c.active .schedule-label-c {
+        .specs-row-c.active .specs-lbl-c {
             color: var(--cr-orange);
+            font-weight: 700;
         }
 
-        .schedule-time-c {
-            font-size: 11px;
+        .specs-val-c {
+            font-size: 10px;
             font-weight: 700;
             color: var(--text-main);
         }
 
-        .schedule-divided-row-c.active .schedule-time-c {
+        .specs-row-c.active .specs-val-c {
             color: #fff;
         }
 
 
         /* ==================== CONTROL PANEL WITH HOVER REACTION ==================== */
-
         .control-panel-container {
             position: absolute;
             top: 0;
@@ -737,7 +692,7 @@
     <!-- Hover-triggered control panel container -->
     <div class="control-panel-container">
         <div class="control-panel">
-            <button class="btn-trigger btn-design-toggle" style="background: #1a1c23; border: 1px solid rgba(255, 255, 255, 0.15);" onclick="toggleDesign()">Layout: 1/3 - Asymmetric Magazine Panel</button>
+            <button class="btn-trigger btn-design-toggle" style="background: #1a1c23; border: 1px solid rgba(255, 255, 255, 0.15);" onclick="toggleDesign()">Layout: 1/3 - Netflix Slate</button>
             <button class="btn-trigger" onclick="toggleModal()">Toggle Slide Modal</button>
         </div>
     </div>
@@ -776,10 +731,20 @@
 
                 <!-- Right Side Detail Panel -->
                 <div class="seasonal-focus-body">
-                    <!-- Main Content Block (Left Column) -->
-                    <div class="body-main-content">
+
+                    <!-- Global Header (Full Width for Balanced Symmetry) -->
+                    <div class="modal-global-header">
                         <div class="seasonal-focus-kicker">Upcoming</div>
                         <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
+
+                        <!-- Netflix-style spec bar row -->
+                        <div class="header-spec-row">
+                            <span class="spec-match">98% Match</span>
+                            <span class="spec-item">Oct 2026</span>
+                            <span class="spec-badge">TV</span>
+                            <span class="spec-item">White Fox</span>
+                            <span class="spec-item">Ep 1 of 25</span>
+                        </div>
 
                         <div class="seasonal-countdown" id="prototype-countdown">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
@@ -787,168 +752,138 @@
                             </svg>
                             Airing in 2d 6h 26m 8s
                         </div>
-
-                        <!-- Spacious Platforms Row (Design A & C only) -->
-                        <div class="main-platforms-row design-a-only design-c-only">
-                            <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
-                                <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
-                                <span>Crunchyroll</span>
-                            </span>
-                            <span class="platform-badge platform-netflix" title="Netflix">
-                                <img src="icons/netflix-logo-icon.svg" alt="Netflix">
-                                <span>Netflix</span>
-                            </span>
-                        </div>
-
-                        <div class="seasonal-genres">
-                            <span>Thriller</span>
-                            <span>Isekai</span>
-                            <span>Drama</span>
-                            <span>Fantasy</span>
-                        </div>
-
-                        <!-- Expanded long descriptions to trigger scrolling -->
-                        <div class="seasonal-description">
-                            <p>Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny, confronting his past and trying to rally allies in a city submerged in watery chaos.</p>
-
-                            <p>As the waters rise and the dark forces close in, Subaru learns that the threat isn't just external. Dark secrets within the Sanctuary's history resurface, and the dynamic between the camps of the candidates for the royal selection grows increasingly tense. With every reset of the loop, Subaru faces agonizing choices, testing his sanity and his relationships with Emilia, Beatrice, and Otto.</p>
-
-                            <p>To save Priestella and secure the path to Emilia's throne, Subaru will need to execute the perfect run, aligning fractured factions and overcoming overwhelming odds. But as always, the Witch of Envy's shadow looms close, and the price of failure is absolute. Subaru's resolve is pushed past its limit as the waters rise and hope begins to drown.</p>
-                        </div>
                     </div>
 
-                    <!-- Sidebar Panel (Right Column) -->
-                    <div class="body-side-panel">
+                    <!-- Split Columns Container -->
+                    <div class="modal-split-columns">
+                        <!-- Left Column (Description and platform badges) -->
+                        <div class="body-main-content">
+                            <!-- Expanded long descriptions to trigger scrolling -->
+                            <div class="seasonal-description">
+                                <p>Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny, confronting his past and trying to rally allies in a city submerged in watery chaos.</p>
 
-                        <!-- VARIATION A: Asymmetric Magazine Panel (Design A only) -->
-                        <div class="metadata-card-a design-a-only">
-                            <div class="card-title">Production Details</div>
-                            <div class="meta-row-a">
-                                <span class="meta-label-a">Premiere</span>
-                                <span class="meta-value-a">Oct 2026</span>
-                            </div>
-                            <div class="meta-row-a">
-                                <span class="meta-label-a">Studio</span>
-                                <span class="meta-value-a">White Fox</span>
-                            </div>
-                            <div class="meta-row-a">
-                                <span class="meta-label-a">Format</span>
-                                <span class="meta-value-a">TV</span>
-                            </div>
-                            <div class="meta-row-a">
-                                <span class="meta-label-a">Expected</span>
-                                <span class="meta-value-a">Ep 1 of 25</span>
-                            </div>
-                        </div>
+                                <p>As the waters rise and the dark forces close in, Subaru learns that the threat isn't just external. Dark secrets within the Sanctuary's history resurface, and the dynamic between the camps of the candidates for the royal selection grows increasingly tense. With every reset of the loop, Subaru faces agonizing choices, testing his sanity and his relationships with Emilia, Beatrice, and Otto.</p>
 
-                        <div class="timeline-card-a design-a-only">
-                            <div class="card-title">Release Timeline</div>
-                            <div class="vertical-timeline">
-                                <div class="v-timeline-node">
-                                    <div class="v-timeline-dot"></div>
-                                    <div class="v-timeline-content">
-                                        <span class="v-label">Raw JP</span>
-                                        <span class="v-time">Wed 22:30</span>
-                                    </div>
-                                </div>
-                                <div class="v-timeline-node highlighted">
-                                    <div class="v-timeline-dot"></div>
-                                    <div class="v-timeline-content">
-                                        <span class="v-label">Subtitled</span>
-                                        <span class="v-time">Wed 23:00</span>
-                                    </div>
-                                </div>
-                                <div class="v-timeline-node">
-                                    <div class="v-timeline-dot"></div>
-                                    <div class="v-timeline-content">
-                                        <span class="v-label">Dubbed</span>
-                                        <span class="v-time">Thu 00:30</span>
-                                    </div>
-                                </div>
+                                <p>To save Priestella and secure the path to Emilia's throne, Subaru will need to execute the perfect run, aligning fractured factions and overcoming overwhelming odds. But as always, the Witch of Envy's shadow looms close, and the price of failure is absolute. Subaru's resolve is pushed past its limit as the waters rise and hope begins to drown.</p>
                             </div>
-                        </div>
 
-
-                        <!-- VARIATION B: Unified Platform + Timing Cards (Design B only) -->
-                        <div class="metadata-card-b design-b-only">
-                            <div class="card-title">Show Details</div>
-                            <div class="meta-grid-b">
-                                <div class="meta-block-b">
-                                    <span class="meta-label-b">Premiere</span>
-                                    <strong class="meta-value-b">Oct 2026</strong>
-                                </div>
-                                <div class="meta-block-b">
-                                    <span class="meta-label-b">Studio</span>
-                                    <strong class="meta-value-b">White Fox</strong>
-                                </div>
-                                <div class="meta-block-b">
-                                    <span class="meta-label-b">Format</span>
-                                    <strong class="meta-value-b">TV</strong>
-                                </div>
-                                <div class="meta-block-b">
-                                    <span class="meta-label-b">Expected</span>
-                                    <strong class="meta-value-b">Ep 1 of 25</strong>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="unified-platforms-card-b design-b-only">
-                            <div class="card-title">Where to Watch</div>
-                            <div class="stream-card-row-b">
-                                <div class="stream-logo-wrapper-b">
+                            <!-- Spacious Platform Row -->
+                            <div class="main-platforms-row">
+                                <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
                                     <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
-                                </div>
-                                <div class="stream-timings-b">
-                                    <span class="stream-badge-b active"><strong>Sub</strong> Wed 23:00</span>
-                                    <span class="stream-badge-b"><strong>Dub</strong> Thu 00:30</span>
-                                </div>
-                            </div>
-                            <div class="stream-card-row-b">
-                                <div class="stream-logo-wrapper-b">
+                                    <span>Crunchyroll</span>
+                                </span>
+                                <span class="platform-badge platform-netflix" title="Netflix">
                                     <img src="icons/netflix-logo-icon.svg" alt="Netflix">
+                                    <span>Netflix</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Right Column (Sidebar Info) -->
+                        <div class="body-side-panel">
+
+                            <!-- DESIGN A: Netflix Cast/About vertical list style (Design A only) -->
+                            <div class="netflix-sidebar-info design-a-only">
+                                <div class="netflix-list-item">
+                                    <span class="netflix-label">Genres:</span>
+                                    <span class="netflix-value">Thriller, Isekai, Drama, Fantasy</span>
                                 </div>
-                                <div class="stream-timings-b">
-                                    <span class="stream-badge-b"><strong>Raw</strong> Wed 22:30</span>
+                                <div class="netflix-list-item">
+                                    <span class="netflix-label">Plan to Watch:</span>
+                                    <span class="netflix-value">142,500 users</span>
+                                </div>
+                                <div class="netflix-list-item schedule-list-item">
+                                    <span class="netflix-label">Airing Schedule:</span>
+                                    <div class="netflix-schedule-list">
+                                        <div class="netflix-sched-row">
+                                            <span class="sched-lang">Raw JP:</span>
+                                            <span class="sched-time">Wed 22:30</span>
+                                        </div>
+                                        <div class="netflix-sched-row active">
+                                            <span class="sched-lang">Subtitled:</span>
+                                            <span class="sched-time">Wed 23:00</span>
+                                        </div>
+                                        <div class="netflix-sched-row">
+                                            <span class="sched-lang">Dubbed:</span>
+                                            <span class="sched-time">Thu 00:30</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
+
+                            <!-- DESIGN B: Structured Card Stack (Design B only) -->
+                            <div class="sidebar-cards-stack design-b-only">
+                                <div class="glass-card-b">
+                                    <div class="card-title">Production Details</div>
+                                    <div class="meta-row-b">
+                                        <span class="meta-lbl-b">Expected:</span>
+                                        <span class="meta-val-b">Ep 1 of 25</span>
+                                    </div>
+                                    <div class="meta-row-b">
+                                        <span class="meta-lbl-b">Plan Count:</span>
+                                        <span class="meta-val-b">142,500</span>
+                                    </div>
+                                </div>
+                                <div class="glass-card-b">
+                                    <div class="card-title">Airing Timetable</div>
+                                    <div class="vertical-timeline">
+                                        <div class="v-timeline-node">
+                                            <div class="v-timeline-dot"></div>
+                                            <div class="v-timeline-content">
+                                                <span class="v-label">Raw JP</span>
+                                                <span class="v-time">Wed 22:30</span>
+                                            </div>
+                                        </div>
+                                        <div class="v-timeline-node highlighted">
+                                            <div class="v-timeline-dot"></div>
+                                            <div class="v-timeline-content">
+                                                <span class="v-label">Subtitled</span>
+                                                <span class="v-time">Wed 23:00</span>
+                                            </div>
+                                        </div>
+                                        <div class="v-timeline-node">
+                                            <div class="v-timeline-dot"></div>
+                                            <div class="v-timeline-content">
+                                                <span class="v-label">Dubbed</span>
+                                                <span class="v-time">Thu 00:30</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- DESIGN C: Tabular Specs List (Design C only) -->
+                            <div class="tabular-specs-card design-c-only">
+                                <div class="card-title">Anime Specs</div>
+                                <div class="specs-table-c">
+                                    <div class="specs-row-c">
+                                        <span class="specs-lbl-c">Expected</span>
+                                        <span class="specs-val-c">Ep 1 of 25</span>
+                                    </div>
+                                    <div class="specs-row-c">
+                                        <span class="specs-lbl-c">Plan Count</span>
+                                        <span class="specs-val-c">142.5K</span>
+                                    </div>
+                                    <div class="specs-row-c">
+                                        <span class="specs-lbl-c">Raw JP</span>
+                                        <span class="specs-val-c">Wed 22:30</span>
+                                    </div>
+                                    <div class="specs-row-c active">
+                                        <span class="specs-lbl-c">Subtitled</span>
+                                        <span class="specs-val-c">Wed 23:00</span>
+                                    </div>
+                                    <div class="specs-row-c">
+                                        <span class="specs-lbl-c">Dubbed</span>
+                                        <span class="specs-val-c">Thu 00:30</span>
+                                    </div>
+                                </div>
+                            </div>
+
                         </div>
-
-
-                        <!-- VARIATION C: Minimalist Divided Editorial (Design C only) -->
-                        <div class="metadata-divided-c design-c-only">
-                            <div class="meta-divided-row-c">
-                                <span class="meta-label-c">Premiere</span>
-                                <strong class="meta-value-c">Oct 2026</strong>
-                            </div>
-                            <div class="meta-divided-row-c">
-                                <span class="meta-label-c">Studio</span>
-                                <strong class="meta-value-c">White Fox</strong>
-                            </div>
-                            <div class="meta-divided-row-c">
-                                <span class="meta-label-c">Format</span>
-                                <strong class="meta-value-c">TV show</strong>
-                            </div>
-                        </div>
-
-                        <div class="schedule-divided-c design-c-only">
-                            <div class="schedule-divided-header-c">Airing Schedule</div>
-                            <div class="schedule-divided-row-c">
-                                <span class="schedule-label-c">Raw JP</span>
-                                <span class="schedule-time-c">Wed 22:30</span>
-                            </div>
-                            <div class="schedule-divided-row-c active">
-                                <span class="schedule-label-c">Subtitled</span>
-                                <span class="schedule-time-c">Wed 23:00</span>
-                            </div>
-                            <div class="schedule-divided-row-c">
-                                <span class="schedule-label-c">Dubbed</span>
-                                <span class="schedule-time-c">Thu 00:30</span>
-                            </div>
-                        </div>
-
                     </div>
 
-                    <!-- Slider (direct child of body, spans full width) -->
+                    <!-- Slider -->
                     <div class="seasonal-plan-slider"></div>
                 </div>
             </div>
@@ -964,11 +899,11 @@
         let seasonalSheetOverscroll = 0;
         let seasonalGlowTimeout = null;
 
-        // Layout definitions - 3 unique Variations of Two-Column Sidebar Split
+        // Layout definitions - 3 unique Variations of Balanced Header Two-Column Split
         const designs = [
-            { id: 'design-a', name: '1/3: Asymmetric Magazine Panel' },
-            { id: 'design-b', name: '2/3: Unified Platform + Timing Cards' },
-            { id: 'design-c', name: '3/3: Minimalist Divided Editorial' }
+            { id: 'design-a', name: '1/3 - Netflix Slate' },
+            { id: 'design-b', name: '2/3 - Divided Specs + Timeline Cards' },
+            { id: 'design-c', name: '3/3 - Tabular Specs List' }
         ];
         let currentDesignIndex = 0;
 
