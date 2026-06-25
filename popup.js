@@ -2774,7 +2774,7 @@ function renderSeasonalFocus(media, scheduleAnime = null) {
                 <img class="seasonal-focus-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
             </div>
             <div class="seasonal-focus-body">
-                <div class="seasonal-focus-kicker">${escapeHtml(String(media.status || 'Upcoming').replace(/_/g, ' '))}</div>
+                <div class="seasonal-focus-kicker">${escapeHtml(media.status === 'NOT_YET_RELEASED' ? 'Upcoming' : String(media.status || 'Upcoming').replace(/_/g, ' '))}</div>
                 <div class="seasonal-focus-title">${escapeHtml(title)}</div>
                 <div class="seasonal-countdown" data-countdown-at="${media.startTimestamp || ''}">${escapeHtml(formatSeasonalCountdown(media.startTimestamp))}</div>
                 <div class="seasonal-focus-meta">
