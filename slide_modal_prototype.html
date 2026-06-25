@@ -281,17 +281,25 @@
         }
 
         /* ==================== LOWER SPLIT PANEL ==================== */
-        .modal-split-content {
-            display: block;
-            position: relative;
+        .modal-split-columns {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr; /* Spacious sidebar balance */
+            gap: 22px;
+            align-items: start;
+        }
+
+        /* Left Column */
+        .body-main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
         }
 
         /* Spacious platform badges */
         .main-platforms-row {
             display: flex;
             gap: 10px;
-            margin-top: 14px;
-            clear: both;
+            margin-top: 2px;
         }
 
         .platform-badge {
@@ -330,31 +338,26 @@
             font-size: 11px;
             line-height: 1.5;
             color: var(--text-muted);
-            display: block;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
         }
 
         .seasonal-description p {
-            margin: 0 0 10px 0;
+            margin: 0;
             text-align: justify;
         }
 
-        /* Right Column (Floated Sidebar) */
+        /* Right Column */
         .body-side-panel {
-            float: right;
-            width: 200px;
-            margin-left: 16px;
-            margin-bottom: 12px;
             display: flex;
             flex-direction: column;
-            gap: 14px;
-            position: relative;
-            z-index: 5;
+            gap: 16px;
         }
 
         /* Core slider details styles */
         .seasonal-plan-slider {
-            clear: both;
-            margin-top: 16px;
+            margin-top: 8px;
             width: 100%;
             min-height: 48px;
             border: 1px solid rgba(244, 117, 33, 0.6);
@@ -775,9 +778,33 @@
                         </div>
                     </div>
 
-                    <!-- Split Content Container -->
-                    <div class="modal-split-content">
-                        <!-- Right Column (Sidebar Info) - Floated Right -->
+                    <!-- Split Columns Container -->
+                    <div class="modal-split-columns">
+                        <!-- Left Column (Description and platform badges) -->
+                        <div class="body-main-content">
+                            <!-- Expanded long descriptions to trigger scrolling -->
+                            <div class="seasonal-description">
+                                <p>Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny, confronting his past and trying to rally allies in a city submerged in watery chaos.</p>
+
+                                <p>As the waters rise and the dark forces close in, Subaru learns that the threat isn't just external. Dark secrets within the Sanctuary's history resurface, and the dynamic between the camps of the candidates for the royal selection grows increasingly tense. With every reset of the loop, Subaru faces agonizing choices, testing his sanity and his relationships with Emilia, Beatrice, and Otto.</p>
+
+                                <p>To save Priestella and secure the path to Emilia's throne, Subaru will need to execute the perfect run, aligning fractured factions and overcoming overwhelming odds. But as always, the Witch of Envy's shadow looms close, and the price of failure is absolute. Subaru's resolve is pushed past its limit as the waters rise and hope begins to drown.</p>
+                            </div>
+
+                            <!-- Spacious Platform Row (Design B & C only) -->
+                            <div class="main-platforms-row design-b-only design-c-only">
+                                <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
+                                    <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
+                                    <span>Crunchyroll</span>
+                                </span>
+                                <span class="platform-badge platform-netflix" title="Netflix">
+                                    <img src="icons/netflix-logo-icon.svg" alt="Netflix">
+                                    <span>Netflix</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Right Column (Sidebar Info) -->
                         <div class="body-side-panel">
 
                             <!-- DESIGN A: Netflix Cast/About vertical list style (Design A only) -->
@@ -889,28 +916,6 @@
                             </div>
 
                         </div>
-
-                        <!-- Description (Wrapped around floated side panel) -->
-                        <div class="seasonal-description">
-                            <p>Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny, confronting his past and trying to rally allies in a city submerged in watery chaos.</p>
-
-                            <p>As the waters rise and the dark forces close in, Subaru learns that the threat isn't just external. Dark secrets within the Sanctuary's history resurface, and the dynamic between the camps of the candidates for the royal selection grows increasingly tense. With every reset of the loop, Subaru faces agonizing choices, testing his sanity and his relationships with Emilia, Beatrice, and Otto.</p>
-
-                            <p>To save Priestella and secure the path to Emilia's throne, Subaru will need to execute the perfect run, aligning fractured factions and overcoming overwhelming odds. But as always, the Witch of Envy's shadow looms close, and the price of failure is absolute. Subaru's resolve is pushed past its limit as the waters rise and hope begins to drown.</p>
-                        </div>
-
-                        <!-- Spacious Platform Row (Design B & C only) -->
-                        <div class="main-platforms-row design-b-only design-c-only">
-                            <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
-                                <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
-                                <span>Crunchyroll</span>
-                            </span>
-                            <span class="platform-badge platform-netflix" title="Netflix">
-                                <img src="icons/netflix-logo-icon.svg" alt="Netflix">
-                                <span>Netflix</span>
-                            </span>
-                        </div>
-
                     </div>
 
                     <!-- Slider -->
