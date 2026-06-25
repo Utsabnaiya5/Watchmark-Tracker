@@ -927,8 +927,9 @@
         .seasonal-focus-body { min-width: 0; min-height: 0; padding: 38px 20px 18px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; position: relative; }
         .seasonal-focus-body::-webkit-scrollbar { width: 0; height: 0; }
         .seasonal-focus-body { scrollbar-width: none; -ms-overflow-style: none; }
-        .seasonal-focus-back { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); z-index: 4; border: 0; background: rgba(255,255,255,0.16); color: var(--text-main); border-radius: 999px; width: 52px; height: 25px; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-        .seasonal-focus-back::before { content: ""; width: 11px; height: 11px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: 0.9; }
+        .seasonal-focus-back { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 4; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.12); backdrop-filter: blur(10px); color: var(--text-main); border-radius: 100px; width: 44px; height: 44px; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s; }
+        .seasonal-focus-back:hover { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.18); transform: translateX(-50%) translateY(2px); }
+        .seasonal-focus-back svg { width: 22px; height: 22px; stroke: currentColor; transition: transform 0.2s; }
         .seasonal-focus-kicker { color: var(--cr-orange); font-size: 9px; font-weight: 950; text-transform: uppercase; }
         .seasonal-focus-title { font-size: 18px; line-height: 1.08; font-weight: 950; color: var(--text-main); }
         .seasonal-focus-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px; }

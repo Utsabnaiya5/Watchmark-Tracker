@@ -2719,7 +2719,7 @@ function openSeasonalFocusShell(media) {
     const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
     seasonalFocus.innerHTML = `
         <div class="seasonal-sheet">
-            <button class="seasonal-focus-back" type="button" id="seasonal-focus-back" aria-label="Close details"></button>
+            <button class="seasonal-focus-back" type="button" id="seasonal-focus-back" aria-label="Close details"><svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg></button>
             <div class="seasonal-sheet-hero">
                 <img class="seasonal-focus-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
             </div>
@@ -2769,7 +2769,7 @@ function renderSeasonalFocus(media, scheduleAnime = null) {
 
     seasonalFocus.innerHTML = `
         <div class="seasonal-sheet">
-            <button class="seasonal-focus-back" type="button" id="seasonal-focus-back" aria-label="Close details"></button>
+            <button class="seasonal-focus-back" type="button" id="seasonal-focus-back" aria-label="Close details"><svg fill="none" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg></button>
             <div class="seasonal-sheet-hero">
                 <img class="seasonal-focus-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
             </div>
