@@ -1158,9 +1158,17 @@ async function fetchCrunchyrollWatchHistory(accountId) {
 }
 
 function parseCrunchyrollEpisodeNumber(meta) {
-    const raw = meta?.sequence_number ?? meta?.episode_number ?? meta?.episode;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : null;
+    const parseEpisodeField = (value) => {
+        if (value === null || value === undefined || String(value).trim() === '') return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+    };
+
+    const sequence = parseEpisodeField(meta?.sequence_number);
+    if (sequence !== null && sequence > 0) return sequence;
+
+    return parseEpisodeField(meta?.episode_number)
+        ?? parseEpisodeField(meta?.episode);
 }
 
 function isCrunchyrollSpecialEpisode(meta = {}, item = {}) {
@@ -1483,6 +1491,39 @@ function getTaskLocalWatchedProgress(task, animeData) {
     }
 
     return null;
+}
+
+function reconcileCachedTaskProgress(entry, task, crWatched) {
+    if (!entry || !task) return false;
+
+    const taskWatched = getTaskLocalWatchedProgress(task, entry);
+    const storedWatched = getFiniteEpisodeNumber(entry.eps);
+    let changed = false;
+
+    if (taskWatched !== null && (storedWatched === null || taskWatched > storedWatched)) {
+        entry.eps = taskWatched;
+        changed = true;
+
+        const crunchyrollWatched = getFiniteEpisodeNumber(crWatched);
+        if (crunchyrollWatched !== null) {
+            entry.cr_eps = crunchyrollWatched;
+            entry.offset = crunchyrollWatched - taskWatched;
+            delete entry.needs_offset_calc;
+        }
+    }
+
+    const total = getFiniteEpisodeNumber(entry.total_eps);
+    if (
+        total === null
+        && entry.status === 'completed'
+        && !entry.status_locked
+        && isAiringCandidateForEpisodeAlerts(entry)
+    ) {
+        entry.status = 'watching';
+        changed = true;
+    }
+
+    return changed;
 }
 
 function setNewEpisodeState(animeData, latestEpisode, progressCandidates, source = null) {
@@ -3658,9 +3699,8 @@ function extractWatchProgress(item, meta) {
         || epTitleStr.includes('recap')
         || isCrunchyrollSpecialMeta(meta, item);
 
-    const absSource = meta?.sequence_number ?? meta?.episode_number ?? meta?.episode ?? 1;
-    let parsedAbs = parseInt(absSource, 10);
-    if (isNaN(parsedAbs)) parsedAbs = 1;
+    let parsedAbs = parseCrunchyrollEpisodeNumber(meta);
+    if (parsedAbs === null) parsedAbs = 1;
 
     let absEps = parsedAbs;
     const relSource = meta?.episode_number ?? meta?.episode ?? absEps;
@@ -6699,11 +6739,21 @@ async function startQueueWorker(options = {}) {
         let mem = syncMemory[baseSeriesId];
         if (mem) {
             const identityChanged = applyCrunchyrollTaskIdentity(mem, task);
+            const progressChanged = reconcileCachedTaskProgress(mem, task, crWatched);
             const completionChanged = normalizeCompletedUserStatus(mem);
-            if (identityChanged || completionChanged) {
+            if (identityChanged || progressChanged || completionChanged) {
                 syncMemory[baseSeriesId] = mem;
                 chrome.storage.local.set({ syncMemory: syncMemory });
             }
+        }
+        if (
+            finalStatus === 'completed'
+            && mem
+            && !mem.status_locked
+            && getFiniteEpisodeNumber(mem.total_eps) === null
+            && isAiringCandidateForEpisodeAlerts(mem)
+        ) {
+            finalStatus = 'watching';
         }
         let expectedStatus = (mem && mem.status_locked) ? mem.status : finalStatus;
 

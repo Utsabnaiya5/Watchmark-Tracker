@@ -167,6 +167,14 @@ flag from the previous episode while changing the panel to the newly released
 episode. Normalize watched progress to `episode - 1`; otherwise a newly
 released finale is incorrectly stored as already watched and loses `NEW EP`.
 
+Some first-episode payloads contain `sequence_number: 0` and
+`episode_number: 1`. A non-positive sequence number is not usable absolute
+progress and must fall back to `episode_number`. For an airing title whose total
+is still unknown, completing that episode produces `watching 1/?`; it is not
+evidence that the series itself is completed. The Sync fast-cache path also
+reconciles forward relative progress so a previously stored `completed 0/?`
+entry repairs itself on the next Sync.
+
 On finale day, AniList or AnimeSchedule may report the title as finished before
 the Crunchyroll release lookup runs. Crunchyroll-mode logic must still check a
 candidate final episode when watched progress is exactly `total - 1`. If the
