@@ -519,6 +519,33 @@
             height: 12px;
         }
 
+        .netflix-specs-table {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-top: 4px;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .specs-headers {
+            font-size: 8.5px;
+            font-weight: 800;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .specs-values {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: 0.2px;
+        }
+
 
         /* ==================== DESIGN B: Divided Specs + Timeline Cards ==================== */
 
@@ -761,14 +788,6 @@
                         <div class="seasonal-focus-kicker">Upcoming</div>
                         <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
 
-                        <!-- Netflix-style spec bar row -->
-                        <div class="header-spec-row">
-                            <span class="spec-match">8.45 ★</span>
-                            <span class="spec-item">Oct 2026</span>
-                            <span class="spec-badge">TV</span>
-                            <span class="spec-item">White Fox</span>
-                            <span class="spec-item">Ep 1 of 25</span>
-                        </div>
 
                         <div class="seasonal-countdown" id="prototype-countdown">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
@@ -834,6 +853,12 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                <div class="netflix-list-item netflix-specs-table">
+                                    <div class="specs-headers">Studio &nbsp;|&nbsp; Format &nbsp;|&nbsp; Season &nbsp;|&nbsp; Episodes</div>
+                                    <div class="specs-values">White Fox &nbsp;|&nbsp; TV &nbsp;|&nbsp; Fall 2026 &nbsp;|&nbsp; 25 Eps</div>
+                                </div>
+
                                 <!-- Platforms Row directly below Airing Schedule -->
                                 <div class="netflix-platforms-row">
                                     <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
