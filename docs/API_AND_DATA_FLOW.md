@@ -183,6 +183,12 @@ backlog. A non-airing entry keeps the badge only when its final episode was
 released recently and watched progress was exactly `total - 1` before that
 release. Older or multi-episode backlogs clear the release badge.
 
+Live playback initially tracks completed progress before the current episode.
+It also stores the currently playing local episode. Once playback crosses the
+completion threshold, update progress to that current episode before pushing
+MAL/AniList or building the pill. Treat `"?"` as an unknown total, never as
+evidence that the current episode completed the series.
+
 ### Season Metadata
 
 ```http

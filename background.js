@@ -9794,7 +9794,7 @@ const LIVE_TRACKING_TIMEOUT_MS = 15000;
 let liveTrackingTimeoutId = null;
 
 function createEmptyTrackingState() {
-    return { episodeId: null, seriesId: null, malId: null, anilistId: null, eps: 0, crEps: 0, hasUpdatedMal: false, animeData: null, currentTime: 0, duration: 0, lastAttempt: 0, retryCount: 0, lockedUntil: 0, lastSeenVideoAt: 0 };
+    return { episodeId: null, seriesId: null, malId: null, anilistId: null, eps: 0, currentEpisode: 0, crEps: 0, hasUpdatedMal: false, animeData: null, currentTime: 0, duration: 0, lastAttempt: 0, retryCount: 0, lockedUntil: 0, lastSeenVideoAt: 0 };
 }
 
 let activeTrackingState = createEmptyTrackingState();
@@ -9940,6 +9940,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             
             if (isNewEpisode) {
                 activeTrackingState.episodeId = episodeId;
+                activeTrackingState.currentEpisode = 0;
                 activeTrackingState.retryCount = 0; 
                 activeTrackingState.lockedUntil = Date.now() + 5000;
             } else {
@@ -10033,12 +10034,24 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
                 if (resolved.animeData) {
                     activeTrackingState.eps = resolved.activeEps;
+                    const localEpisodeCandidate = getSeasonLocalEpisodeCandidate(
+                        absEps,
+                        relEps,
+                        resolved.animeData.total_eps
+                    );
+                    const storedOffset = Number(resolved.animeData.offset);
+                    activeTrackingState.currentEpisode = localEpisodeCandidate?.episode
+                        ?? (Number.isFinite(storedOffset) ? Math.max(0, absEps - storedOffset) : absEps);
                     activeTrackingState.seriesId = resolved.seriesId;
                     activeTrackingState.malId = resolved.animeData.mal_id;
                     activeTrackingState.anilistId = resolved.animeData.anilist_id;
 
                     let finalStatus = activeTrackingState.hasUpdatedMal ? 'watching' : (resolved.animeData.status || 'watching');
                     if (resolved.animeData.status_locked) finalStatus = resolved.animeData.status;
+                    const knownTotal = getFiniteEpisodeNumber(resolved.animeData.total_eps);
+                    if (!resolved.animeData.status_locked && knownTotal === null && finalStatus === 'completed') {
+                        finalStatus = 'watching';
+                    }
 
                     activeTrackingState.animeData = {
                         ...resolved.animeData,
@@ -10062,21 +10075,32 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
         if (percentage >= autoCompletionThreshold && !activeTrackingState.hasUpdatedMal && activeTrackingState.animeData && activeTrackingState.animeData.status !== 'select' && (activeTrackingState.malId || activeTrackingState.anilistId) && Date.now() > activeTrackingState.lockedUntil) {
             activeTrackingState.hasUpdatedMal = true;
-            
-            let newStatus = activeTrackingState.animeData.status === 'rewatching' ? 'rewatching' : 'watching';
-            if (activeTrackingState.animeData && activeTrackingState.animeData.total_eps && activeTrackingState.eps >= activeTrackingState.animeData.total_eps) {
+
+            const currentEpisode = getFiniteEpisodeNumber(activeTrackingState.currentEpisode);
+            const previousProgress = getFiniteEpisodeNumber(activeTrackingState.eps) ?? 0;
+            const isRewatching = activeTrackingState.animeData.status === 'rewatching';
+            const completedProgress = currentEpisode !== null
+                ? (isRewatching ? currentEpisode : Math.max(previousProgress, currentEpisode))
+                : previousProgress;
+            const completedCrEpisode = getFiniteEpisodeNumber(activeTrackingState.crEps) ?? completedProgress;
+            activeTrackingState.eps = completedProgress;
+            activeTrackingState.animeData.eps = completedProgress;
+
+            let newStatus = isRewatching ? 'rewatching' : 'watching';
+            const knownTotal = getFiniteEpisodeNumber(activeTrackingState.animeData.total_eps);
+            if (knownTotal !== null && completedProgress >= knownTotal) {
                 newStatus = 'completed';
             }
 
             if (activeTrackingState.animeData) activeTrackingState.animeData.status = newStatus;
             
-            pushSyncUpdate(activeTrackingState.anilistId, activeTrackingState.malId, activeTrackingState.eps, newStatus, null).then(async () => {
+            pushSyncUpdate(activeTrackingState.anilistId, activeTrackingState.malId, completedProgress, newStatus, null).then(async () => {
                 await addAuditLogEntry({
                     type: "success",
                     action: "Auto-sync",
                     target: "MAL / AniList",
                     title: activeTrackingState.animeData?.title || "Currently watching",
-                    details: `Episodes ${activeTrackingState.eps}`
+                    details: `Episodes ${completedProgress}`
                 });
                 if (activeTrackingState.seriesId) {
                     // Fetch the latest memory to prevent wiping on Service Worker wake-up
@@ -10084,10 +10108,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                         let currentMem = data.syncMemory || syncMemory || {};
                         syncMemory = currentMem;
                         let mem = currentMem[activeTrackingState.seriesId] || { ...activeTrackingState.animeData };
-                        mem.eps = activeTrackingState.eps;
+                        mem.eps = completedProgress;
                         mem.status = newStatus;
-                        mem.cr_eps = activeTrackingState.crEps;
-                        if (mem.offset === undefined) mem.offset = activeTrackingState.crEps - activeTrackingState.eps;
+                        mem.cr_eps = completedCrEpisode;
+                        if (mem.offset === undefined) mem.offset = completedCrEpisode - completedProgress;
                         if (!mem.cr_series_id && activeTrackingState.animeData?.cr_series_id) mem.cr_series_id = activeTrackingState.animeData.cr_series_id;
                         if (!mem.cr_season_sequence && activeTrackingState.animeData?.cr_season_sequence) mem.cr_season_sequence = activeTrackingState.animeData.cr_season_sequence;
                         if (!mem.cr_season_id && activeTrackingState.animeData?.cr_season_id) mem.cr_season_id = activeTrackingState.animeData.cr_season_id;
@@ -10123,7 +10147,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                     action: "Auto-sync failed",
                     target: "MAL / AniList",
                     title: activeTrackingState.animeData?.title || "Currently watching",
-                    details: `Episodes ${activeTrackingState.eps}`,
+                    details: `Episodes ${completedProgress}`,
                     error: e.message || "Account update failed"
                 });
                 activeTrackingState.hasUpdatedMal = false;
