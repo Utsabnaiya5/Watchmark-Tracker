@@ -495,6 +495,24 @@
             color: #fff;
         }
 
+        .netflix-platforms-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .netflix-platforms-row .platform-badge {
+            flex: 1;
+            justify-content: center;
+            padding: 6px 10px;
+            font-size: 10px;
+            border-radius: 6px;
+        }
+
+        .netflix-platforms-row .platform-badge img {
+            height: 12px;
+        }
+
 
         /* ==================== DESIGN B: Divided Specs + Timeline Cards ==================== */
 
@@ -767,8 +785,8 @@
                                 <p>To save Priestella and secure the path to Emilia's throne, Subaru will need to execute the perfect run, aligning fractured factions and overcoming overwhelming odds. But as always, the Witch of Envy's shadow looms close, and the price of failure is absolute. Subaru's resolve is pushed past its limit as the waters rise and hope begins to drown.</p>
                             </div>
 
-                            <!-- Spacious Platform Row -->
-                            <div class="main-platforms-row">
+                            <!-- Spacious Platform Row (Design B & C only) -->
+                            <div class="main-platforms-row design-b-only design-c-only">
                                 <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
                                     <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
                                     <span>Crunchyroll</span>
@@ -809,6 +827,17 @@
                                             <span class="sched-time">Thu 00:30</span>
                                         </div>
                                     </div>
+                                </div>
+                                <!-- Platforms Row directly below Airing Schedule -->
+                                <div class="netflix-platforms-row">
+                                    <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
+                                        <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
+                                        <span>Crunchyroll</span>
+                                    </span>
+                                    <span class="platform-badge platform-netflix" title="Netflix">
+                                        <img src="icons/netflix-logo-icon.svg" alt="Netflix">
+                                        <span>Netflix</span>
+                                    </span>
                                 </div>
                             </div>
 
