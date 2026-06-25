@@ -6749,11 +6749,13 @@ async function startQueueWorker(options = {}) {
         broadcastToPopup("SYNC_LOG", { text: `Processing: ${task.rawSeries}...` });
 
         let mem = syncMemory[baseSeriesId];
+        let hasChanges = false;
         if (mem) {
             const identityChanged = applyCrunchyrollTaskIdentity(mem, task);
             const progressChanged = reconcileCachedTaskProgress(mem, task, crWatched);
             const completionChanged = normalizeCompletedUserStatus(mem);
             if (identityChanged || progressChanged || completionChanged) {
+                hasChanges = true;
                 syncMemory[baseSeriesId] = mem;
                 chrome.storage.local.set({ syncMemory: syncMemory });
             }
@@ -6787,7 +6789,7 @@ async function startQueueWorker(options = {}) {
             continue;
         }
 
-        if (mem && mem.cr_eps !== undefined && mem.cr_eps === crWatched && mem.status === expectedStatus) {
+        if (!hasChanges && mem && mem.cr_eps !== undefined && mem.cr_eps === crWatched && mem.status === expectedStatus) {
             if (!mem.anilist_id && mem.mal_id) {
                 executeAniListQuery(`query ($id: Int) { Media(idMal: $id, type: ANIME) { id } }`, { id: parseInt(mem.mal_id) })
                     .then(data => {
