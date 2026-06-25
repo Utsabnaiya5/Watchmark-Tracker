@@ -3941,6 +3941,8 @@ function looksLikeClearlyWrongSpecialPool(candidates, crTotalEps = null, seasonT
     return candidates.every((candidate) => {
         const format = String(candidate?.format || '').toUpperCase();
         const episodes = Number(candidate?.episodes || 0);
+        const isAiring = candidate.status === "RELEASING" || candidate.status === "Currently Airing" || candidate.airing;
+        if (isAiring) return false;
         const specialLike = format === 'OVA' || format === 'MOVIE' || format === 'SPECIAL';
         const tinyRuntimeBucket = episodes > 0 && episodes <= Math.max(4, Math.floor(targetTotal / 2));
         return specialLike && tinyRuntimeBucket;
@@ -3970,8 +3972,11 @@ function executeSmartSort(candidates, targetYear, progress, sq = "", baseSq = ""
 
         // 0.5 EXACT EPISODE COUNT MATCH (CR Meta)
         if (targetCrTotalEps && targetCrTotalEps > 0) {
-            let aEpsMatch = (a.episodes === targetCrTotalEps) ? 0 : Math.abs((a.episodes || 0) - targetCrTotalEps);
-            let bEpsMatch = (b.episodes === targetCrTotalEps) ? 0 : Math.abs((b.episodes || 0) - targetCrTotalEps);
+            const aIsAiring = a.status === "RELEASING" || a.status === "Currently Airing" || a.airing;
+            const bIsAiring = b.status === "RELEASING" || b.status === "Currently Airing" || b.airing;
+
+            let aEpsMatch = (!aIsAiring && a.episodes === targetCrTotalEps) ? 0 : (aIsAiring ? 999 : Math.abs((a.episodes || 0) - targetCrTotalEps));
+            let bEpsMatch = (!bIsAiring && b.episodes === targetCrTotalEps) ? 0 : (bIsAiring ? 999 : Math.abs((b.episodes || 0) - targetCrTotalEps));
 
             if (aEpsMatch === 0 && bEpsMatch !== 0) return -1;
             if (bEpsMatch === 0 && aEpsMatch !== 0) return 1;
@@ -5006,15 +5011,20 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                         if (isConfused && rawSeriesId && seasonId) {
                             let crMetaData = crSeasonMeta || await fetchCRSeasonMeta(rawSeriesId, seasonId);
                             
-                            if (crMetaData && crMetaData.total_eps) {
-                                const localCandidate = getSeasonLocalEpisodeCandidate(absEps, relEps, crMetaData.total_eps, crMetaData);
-                                if (localCandidate && activeEps > Number(crMetaData.total_eps || 0)) {
+                            const bestMatchIsAiring = bestMatch && (bestMatch.status === "RELEASING" || bestMatch.status === "Currently Airing" || bestMatch.airing);
+                            const totalEpsToUse = bestMatchIsAiring ? null : crMetaData?.total_eps;
+
+                            if (crMetaData && totalEpsToUse) {
+                                const localCandidate = getSeasonLocalEpisodeCandidate(absEps, relEps, totalEpsToUse, crMetaData);
+                                if (localCandidate && activeEps > Number(totalEpsToUse || 0)) {
                                     activeEps = localCandidate.episode;
                                     relEps = localCandidate.episode;
                                     if (Number.isFinite(Number(localCandidate.offset))) resolvedOffset = Number(localCandidate.offset);
                                 }
+                            }
 
-                                sortedCandidates = executeSmartSort(candidates, crYear, { watchedAbs: absEps, watchedRel: relEps }, q.toLowerCase(), baseSq, sTitleClean, crMetaData.total_eps, seasonNum);
+                            if (crMetaData) {
+                                sortedCandidates = executeSmartSort(candidates, crYear, { watchedAbs: absEps, watchedRel: relEps }, q.toLowerCase(), baseSq, sTitleClean, totalEpsToUse, seasonNum);
                                 bestMatch = sortedCandidates[0];
 
                                 if (bestMatch?.episodes && activeEps > bestMatch.episodes) {
@@ -7153,14 +7163,14 @@ async function startQueueWorker(options = {}) {
         let isAiringShow = animeData.status === "RELEASING" || animeData.status === "Currently Airing" || animeData.airing;
         
         const total = getFiniteEpisodeNumber(animeData.total_eps);
-        const reachedKnownTotal = total !== null && Number(finalWatched) >= total;
+        const reachedKnownTotal = total !== null && total > 0 && Number(finalWatched) >= total;
 
         if (reachedKnownTotal) {
             finalWatched = total;
             finalStatus = "completed";
         } else if (animeData.status_locked) {
             finalStatus = animeData.status;
-        } else if (finalStatus === "completed" && (isAiringShow || total === null || finalWatched < total)) {
+        } else if (finalStatus === "completed" && (isAiringShow || total === null || total <= 0 || finalWatched < total)) {
             finalStatus = "watching";
         }
 
@@ -10152,7 +10162,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
             let newStatus = isRewatching ? 'rewatching' : 'watching';
             const knownTotal = getFiniteEpisodeNumber(activeTrackingState.animeData.total_eps);
-            if (knownTotal !== null && completedProgress >= knownTotal) {
+            if (knownTotal !== null && knownTotal > 0 && completedProgress >= knownTotal) {
                 newStatus = 'completed';
             }
 
