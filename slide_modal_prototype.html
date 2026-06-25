@@ -521,14 +521,36 @@
 
         .netflix-specs-table {
             display: flex;
-            flex-direction: column;
-            gap: 4px;
-            margin-top: 4px;
-            padding: 8px 12px;
+            gap: 0;
+            margin-top: 12px;
+            padding: 8px 0;
             background: rgba(255, 255, 255, 0.02);
             border: 1px solid rgba(255, 255, 255, 0.04);
             border-radius: 8px;
+            overflow: visible;
+        }
+
+        .netflix-spec-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 0 4px;
+            position: relative;
             text-align: center;
+            box-sizing: border-box;
+        }
+
+        .netflix-spec-col + .netflix-spec-col::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 4px;
+            bottom: 4px;
+            width: 1px;
+            background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.08), transparent);
         }
 
         .specs-headers {
@@ -536,14 +558,17 @@
             font-weight: 800;
             color: var(--text-muted);
             text-transform: uppercase;
-            letter-spacing: 0.8px;
+            letter-spacing: 0.6px;
         }
 
         .specs-values {
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 700;
             color: var(--text-main);
-            letter-spacing: 0.2px;
+            width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
 
@@ -854,9 +879,19 @@
                                     </div>
                                 </div>
 
-                                <div class="netflix-list-item netflix-specs-table">
-                                    <div class="specs-headers">Studio &nbsp;|&nbsp; Format &nbsp;|&nbsp; Season &nbsp;|&nbsp; Episodes</div>
-                                    <div class="specs-values">White Fox &nbsp;|&nbsp; TV &nbsp;|&nbsp; Fall 2026 &nbsp;|&nbsp; 25 Eps</div>
+                                <div class="netflix-specs-table">
+                                    <div class="netflix-spec-col">
+                                        <div class="specs-headers">Studio</div>
+                                        <div class="specs-values" title="White Fox">White Fox</div>
+                                    </div>
+                                    <div class="netflix-spec-col">
+                                        <div class="specs-headers">Format</div>
+                                        <div class="specs-values">TV • 25 Eps</div>
+                                    </div>
+                                    <div class="netflix-spec-col">
+                                        <div class="specs-headers">Season</div>
+                                        <div class="specs-values">Fall 2026</div>
+                                    </div>
                                 </div>
 
                                 <!-- Platforms Row directly below Airing Schedule -->
