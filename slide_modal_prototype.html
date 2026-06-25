@@ -296,6 +296,14 @@
             line-height: 1.45;
             color: var(--text-muted);
             margin: 2px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .seasonal-description p {
+            margin: 0;
+            text-align: justify;
         }
 
         /* Core slider details styles */
@@ -313,6 +321,7 @@
             align-items: center;
             justify-content: center;
             box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 8px 18px rgba(244,117,33,0.12);
+            flex-shrink: 0;
         }
 
         .seasonal-plan-slider::before {
@@ -571,78 +580,107 @@
             color: var(--cr-orange);
         }
 
-        /* 5. Frosted Specs Board (design-4) */
-        .seasonal-sheet:not(.design-4) .frosted-meta-shelf {
+        /* 5. Glass Cards Grid (design-4) */
+        .seasonal-sheet:not(.design-4) .glass-cards-grid {
             display: none !important;
         }
-        .frosted-meta-shelf {
-            background: rgba(255, 255, 255, 0.03);
-            backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            padding: 12px 14px;
-            display: flex;
-            flex-direction: column;
+        .glass-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
             margin-top: 4px;
         }
-        .frosted-top-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .frosted-stat {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-        .frosted-stat span {
-            font-size: 8px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: rgba(255, 255, 255, 0.35);
-        }
-        .frosted-stat strong {
-            font-size: 12px;
-            font-weight: 700;
-            color: #fff;
-        }
-        .frosted-divider {
-            height: 1px;
-            background: rgba(255, 255, 255, 0.06);
-        }
-        .frosted-schedule {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .frosted-schedule-item {
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 8px 12px;
             display: flex;
             flex-direction: column;
             gap: 2px;
+            transition: all 0.2s ease;
         }
-        .frosted-schedule-item span {
+        .glass-card:hover {
+            border-color: rgba(244, 117, 33, 0.3);
+            background: rgba(244, 117, 33, 0.02);
+        }
+        .glass-card span {
             font-size: 8px;
-            font-weight: 900;
+            font-weight: 800;
             text-transform: uppercase;
+            color: var(--text-muted);
             letter-spacing: 0.5px;
-            color: rgba(255, 255, 255, 0.3);
         }
-        .frosted-schedule-item strong {
+        .glass-card strong {
             font-size: 11px;
             font-weight: 700;
             color: var(--text-main);
         }
-        .frosted-schedule-item.active strong {
-            color: var(--cr-orange);
-        }
 
-        /* 6. Stream-First Platforms (design-5) */
-        .seasonal-sheet:not(.design-5) .stream-first-platforms {
+        /* 6. Chevron Flow Timing (design-5) */
+        .seasonal-sheet:not(.design-5) .chevron-flow-timeline {
             display: none !important;
         }
-        .seasonal-sheet.design-5 .seasonal-focus-platforms {
+        .chevron-flow-timeline {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .chevron-node {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            padding: 6px 4px;
+            transition: all 0.2s ease;
+        }
+        .chevron-node.active {
+            background: rgba(244, 117, 33, 0.06);
+            border-color: rgba(244, 117, 33, 0.3);
+        }
+        .chevron-label {
+            font-size: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+        .chevron-node.active .chevron-label {
+            color: var(--cr-orange);
+        }
+        .chevron-time {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-top: 1px;
+        }
+        .chevron-node.active .chevron-time {
+            color: #fff;
+        }
+        .chevron-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.15);
+        }
+        .chevron-arrow svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* 7. Stream-First Platforms (design-6) */
+        .seasonal-sheet:not(.design-6) .stream-first-platforms {
+            display: none !important;
+        }
+        .seasonal-sheet.design-6 .seasonal-focus-platforms {
             display: none !important;
         }
         .stream-first-platforms {
@@ -715,40 +753,36 @@
         }
 
 
-        /* ==================== CONTROL PANEL ==================== */
-        .control-panel {
+        /* ==================== CONTROL PANEL WITH HOVER REACTION ==================== */
+        .control-panel-container {
             position: absolute;
-            top: 20px;
-            right: 20px;
+            top: 0;
+            right: 0;
             z-index: 1000;
+            padding: 15px 25px 30px 60px; /* generous hover region */
+            pointer-events: auto;
+        }
+
+        .control-panel {
             display: flex;
             gap: 10px;
+            opacity: 0.15; /* Subtly dim/transparent by default so it doesn't block layout views */
+            transition: opacity 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
         }
 
-        button.btn-trigger {
-            background: var(--cr-orange);
-            color: white;
-            border: 0;
-            padding: 10px 18px;
-            border-radius: 8px;
-            font-family: inherit;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 4px 12px rgba(244, 117, 33, 0.3);
-            transition: all 0.2s;
-        }
-
-        button.btn-trigger:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(244, 117, 33, 0.4);
+        .control-panel-container:hover .control-panel {
+            opacity: 1; /* Fully reveal when hovering anywhere near the top-right corner */
         }
     </style>
 </head>
 <body>
 
-    <div class="control-panel">
-        <button class="btn-trigger btn-design-toggle" style="background: #1a1c23; border: 1px solid rgba(255, 255, 255, 0.15);" onclick="toggleDesign()">Layout: 1/5 - Classic Grid</button>
-        <button class="btn-trigger" onclick="toggleModal()">Toggle Slide Modal</button>
+    <!-- Hover-triggered control panel container -->
+    <div class="control-panel-container">
+        <div class="control-panel">
+            <button class="btn-trigger btn-design-toggle" style="background: #1a1c23; border: 1px solid rgba(255, 255, 255, 0.15);" onclick="toggleDesign()">Layout: 1/6 - Classic Grid</button>
+            <button class="btn-trigger" onclick="toggleModal()">Toggle Slide Modal</button>
+        </div>
     </div>
 
     <!-- Mock Background Content -->
@@ -845,40 +879,49 @@
                             </div>
                         </div>
 
-                        <!-- 4. Frosted Meta Shelf (Design 4 only) -->
-                        <div class="frosted-meta-shelf">
-                            <div class="frosted-top-row">
-                                <div class="frosted-stat">
-                                    <span>Premiere</span>
-                                    <strong>Oct 2026</strong>
-                                </div>
-                                <div class="frosted-stat">
-                                    <span>Studio</span>
-                                    <strong>White Fox</strong>
-                                </div>
-                                <div class="frosted-stat">
-                                    <span>Format</span>
-                                    <strong>TV</strong>
-                                </div>
+                        <!-- 4. Glass Cards Grid (Design 4 only) -->
+                        <div class="glass-cards-grid">
+                            <div class="glass-card">
+                                <span>Premiere</span>
+                                <strong>Oct 2026</strong>
                             </div>
-                            <div class="frosted-divider"></div>
-                            <div class="frosted-schedule">
-                                <div class="frosted-schedule-item">
-                                    <span>Raw JP</span>
-                                    <strong>Wed 22:30</strong>
-                                </div>
-                                <div class="frosted-schedule-item active">
-                                    <span>Subtitled</span>
-                                    <strong>Wed 23:00</strong>
-                                </div>
-                                <div class="frosted-schedule-item">
-                                    <span>Dubbed</span>
-                                    <strong>Thu 00:30</strong>
-                                </div>
+                            <div class="glass-card">
+                                <span>Studio</span>
+                                <strong>White Fox</strong>
+                            </div>
+                            <div class="glass-card">
+                                <span>Format</span>
+                                <strong>TV</strong>
+                            </div>
+                            <div class="glass-card">
+                                <span>Expected</span>
+                                <strong>Ep 1 of 25</strong>
                             </div>
                         </div>
 
-                        <!-- 5. Stream-First Platform & Schedule Rows (Design 5 only) -->
+                        <!-- 5. Chevron Flow Timing (Design 5 only) -->
+                        <div class="chevron-flow-timeline">
+                            <div class="chevron-node">
+                                <span class="chevron-label">Raw JP</span>
+                                <span class="chevron-time">Wed 22:30</span>
+                            </div>
+                            <div class="chevron-arrow">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg>
+                            </div>
+                            <div class="chevron-node active">
+                                <span class="chevron-label">Subtitled</span>
+                                <span class="chevron-time">Wed 23:00</span>
+                            </div>
+                            <div class="chevron-arrow">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 5l7 7-7 7"/></svg>
+                            </div>
+                            <div class="chevron-node">
+                                <span class="chevron-label">Dubbed</span>
+                                <span class="chevron-time">Thu 00:30</span>
+                            </div>
+                        </div>
+
+                        <!-- 6. Stream-First Platform & Schedule Rows (Design 6 only) -->
                         <div class="stream-first-platforms">
                             <div class="stream-first-row">
                                 <div class="stream-platform-header">
@@ -901,7 +944,7 @@
                             </div>
                         </div>
 
-                        <!-- Default Platforms row (Design 1, 2, 3, 4) -->
+                        <!-- Default Platforms row (Design 1, 2, 3, 4, 5) -->
                         <div class="seasonal-focus-platforms">
                             <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
                                 <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
@@ -920,8 +963,13 @@
                             <span>Fantasy</span>
                         </div>
 
+                        <!-- Expanded long descriptions to trigger scrolling for physics/overscroll simulation testing -->
                         <div class="seasonal-description">
-                            Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny.
+                            <p>Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny, confronting his past and trying to rally allies in a city submerged in watery chaos.</p>
+
+                            <p>As the waters rise and the dark forces close in, Subaru learns that the threat isn't just external. Dark secrets within the Sanctuary's history resurface, and the dynamic between the camps of the candidates for the royal selection grows increasingly tense. With every reset of the loop, Subaru faces agonizing choices, testing his sanity and his relationships with Emilia, Beatrice, and Otto.</p>
+
+                            <p>To save Priestella and secure the path to Emilia's throne, Subaru will need to execute the perfect run, aligning fractured factions and overcoming overwhelming odds. But as always, the Witch of Envy's shadow looms close, and the price of failure is absolute. Subaru's resolve is pushed past its limit as the waters rise and hope begins to drown.</p>
                         </div>
                     </div>
 
@@ -971,13 +1019,14 @@
         let seasonalSheetOverscroll = 0;
         let seasonalGlowTimeout = null;
 
-        // Layout definitions
+        // Layout definitions - 6 distinct layouts
         const designs = [
-            { id: 'design-1', name: '1/5: Classic Grid (Original)' },
-            { id: 'design-2', name: '2/5: Editorial Specs + Airing Timeline' },
-            { id: 'design-3', name: '3/5: Two-Column Sidebar Split' },
-            { id: 'design-4', name: '4/5: Frosted Specs Board' },
-            { id: 'design-5', name: '5/5: Stream-First Platform Row' }
+            { id: 'design-1', name: '1/6: Classic Grid (Original)' },
+            { id: 'design-2', name: '2/6: Editorial Specs + Airing Timeline' },
+            { id: 'design-3', name: '3/6: Two-Column Sidebar Split' },
+            { id: 'design-4', name: '4/6: Glass Cards Grid (Modern 2x2)' },
+            { id: 'design-5', name: '5/6: Chevron Flow Timing (Flow Chart)' },
+            { id: 'design-6', name: '6/6: Stream-First Platform Row' }
         ];
         let currentDesignIndex = 0;
 
