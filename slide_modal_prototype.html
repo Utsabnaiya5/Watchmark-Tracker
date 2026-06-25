@@ -9,10 +9,9 @@
         :root {
             --cr-orange: #f47521;
             --text-main: #ffffff;
-            --text-muted: #8e92a8;
-            --glass-bg: rgba(10, 11, 16, 0.82);
+            --text-muted: #a4a9c3;
+            --glass-bg: rgba(14, 16, 23, 0.72);
             --glass-border: rgba(255, 255, 255, 0.08);
-            --neon-glow: 0 0 20px rgba(244, 117, 33, 0.25);
         }
 
         body {
@@ -50,10 +49,9 @@
             background: #121318;
             height: 200px;
             border-radius: 12px;
-            border: 1px solid rgba(255,255,255,0.03);
         }
 
-        /* Stage */
+        /* Stage Container */
         .seasonal-stage {
             position: absolute;
             inset: 0;
@@ -65,8 +63,8 @@
             position: fixed;
             inset: 0;
             z-index: 500;
-            background: rgba(3, 4, 6, 0.65);
-            backdrop-filter: blur(8px);
+            background: rgba(3, 4, 6, 0.8);
+            backdrop-filter: blur(20px);
             opacity: 0;
             pointer-events: none;
             transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -80,22 +78,20 @@
             pointer-events: auto;
         }
 
-        /* Unified Cinematic Glass Container */
+        /* Immersive Cinematic Sheet */
         .seasonal-sheet {
             position: absolute;
-            left: 20px;
-            right: 20px;
-            bottom: 20px;
-            height: calc(100% - 40px);
-            display: grid;
-            grid-template-columns: 240px minmax(0, 1fr);
-            min-height: 0;
+            left: 24px;
+            right: 24px;
+            bottom: 24px;
+            height: calc(100% - 48px);
             border: 1px solid var(--glass-border);
-            border-radius: 24px;
-            background: var(--glass-bg);
-            box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75), 
-                        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            border-radius: 32px;
+            background: #0c0d12;
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.96), 
+                        inset 0 1px 0 rgba(255, 255, 255, 0.1);
             overflow: hidden;
+            display: flex;
             transform: translateY(112%);
             will-change: transform;
             transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
@@ -105,93 +101,87 @@
             transform: translateY(0);
         }
 
-        /* Ambient Poster Blurred Backdrop */
-        .seasonal-sheet-backdrop {
+        /* Immersive Blurred Poster Backdrop */
+        .sheet-backdrop {
             position: absolute;
             inset: 0;
             background-image: url('assets/moonlight-fantasy.jpg');
             background-size: cover;
             background-position: center;
-            filter: blur(60px) brightness(0.24) saturate(140%);
-            opacity: 0.9;
-            z-index: 0;
+            filter: blur(50px) brightness(0.2);
+            opacity: 0.75;
+            z-index: 1;
             pointer-events: none;
         }
 
-        /* Hero Column (Left side) */
-        .seasonal-sheet-hero {
-            min-height: 0;
-            z-index: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px 10px 24px 24px;
-            box-sizing: border-box;
-            position: relative;
+        .sheet-backdrop::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 30% 50%, rgba(12, 13, 18, 0.2) 0%, #0c0d12 80%);
         }
 
-        /* Floating Framed Poster */
-        .seasonal-focus-poster-wrapper {
+        /* Left Side: Straight Full-Bleed Poster Column */
+        .seasonal-sheet-hero-container {
+            width: 280px;
+            height: 100%;
+            position: relative;
+            flex-shrink: 0;
+            z-index: 2;
+            overflow: hidden;
+        }
+
+        .seasonal-poster-wrapper {
             width: 100%;
             height: 100%;
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6), 
-                        0 0 0 1px rgba(255, 255, 255, 0.12),
-                        0 0 30px rgba(244, 117, 33, 0.12);
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
             position: relative;
+            background: #121318;
         }
 
-        .seasonal-focus-poster-wrapper:hover {
-            transform: scale(1.02);
+        .seasonal-sheet-hero-container::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 50%, #0c0d12 100%);
+            z-index: 3;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+
+        .seasonal-sheet.design-b .seasonal-sheet-hero-container::after {
+            background: linear-gradient(90deg, transparent 80%, rgba(14, 16, 23, 0.65) 100%);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .seasonal-sheet.design-c .seasonal-sheet-hero-container::after {
+            background: linear-gradient(90deg, transparent 60%, #090a0f 100%);
         }
 
         .seasonal-focus-poster {
             width: 100%;
             height: 100%;
             object-fit: cover;
-            background: #0a0b10;
             display: block;
         }
 
-        /* Gradient overlay that bleeds hero poster into text column */
-        .seasonal-sheet-hero::after {
-            content: "";
-            position: absolute;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            width: 40px;
-            background: linear-gradient(90deg, transparent, var(--glass-bg));
-            pointer-events: none;
-            z-index: 2;
-        }
-
-        /* Detail Column (Right side) */
+        /* Right Side: Details panel body */
         .seasonal-focus-body {
+            flex-grow: 1;
             min-width: 0;
-            min-height: 0;
-            padding: 44px 28px 24px;
+            padding: 44px 34px 28px 24px;
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 18px;
             overflow-y: auto;
-            overflow-x: hidden;
             position: relative;
-            z-index: 1;
+            z-index: 2;
         }
 
         .seasonal-focus-body::-webkit-scrollbar {
             width: 0;
-            height: 0;
-        }
-        .seasonal-focus-body {
-            scrollbar-width: none;
-            -ms-overflow-style: none;
         }
 
-        /* Top Centered Pull Tab Handle */
+        /* Floating Top Dismiss Handle */
         .seasonal-focus-back {
             position: absolute;
             left: 50%;
@@ -200,7 +190,7 @@
             z-index: 10;
             border: 1px solid rgba(255, 255, 255, 0.08);
             border-top: 0;
-            background: rgba(14, 15, 22, 0.95);
+            background: #101116;
             color: var(--text-muted);
             border-radius: 0 0 16px 16px;
             width: 100px;
@@ -210,7 +200,6 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
             transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
@@ -225,14 +214,9 @@
             width: 16px;
             height: 16px;
             stroke: currentColor;
-            transition: transform 0.2s;
         }
 
-        .seasonal-focus-back:hover svg {
-            transform: translateY(1px);
-        }
-
-        /* Status Kicker with Glowing Accent Dot */
+        /* Title block styling */
         .seasonal-focus-kicker {
             color: var(--cr-orange);
             font-size: 10px;
@@ -254,17 +238,15 @@
             box-shadow: 0 0 8px var(--cr-orange);
         }
 
-        /* Typography */
         .seasonal-focus-title {
-            font-size: 26px;
+            font-size: 28px;
             line-height: 1.15;
             font-weight: 900;
             color: var(--text-main);
             letter-spacing: -0.8px;
-            margin: -2px 0 2px 0;
+            margin: -6px 0 2px 0;
         }
 
-        /* Countdown Capsule Tag */
         .seasonal-countdown {
             font-size: 11px;
             color: #ffd073;
@@ -281,89 +263,773 @@
             gap: 6px;
         }
 
-        /* Grid Meta Capsule Blocks */
-        .seasonal-focus-meta {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 8px;
-            margin-top: 4px;
-        }
-
-        .seasonal-focus-meta div {
-            min-width: 0;
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.04);
-            border-radius: 12px;
-            padding: 10px 8px;
-            text-align: center;
-            transition: background 0.2s, border-color 0.2s;
-        }
-
-        .seasonal-focus-meta div:hover {
-            background: rgba(255, 255, 255, 0.04);
-            border-color: rgba(255, 255, 255, 0.08);
-        }
-
-        .seasonal-focus-meta span {
-            display: block;
-            margin-bottom: 4px;
-            font-size: 8px;
-            font-weight: 700;
+        /* Clean Editorial Metadata Bar (Non-Boxy) */
+        .meta-info-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 11.5px;
             color: var(--text-muted);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 14px;
+            margin-top: -4px;
+        }
+
+        .meta-info-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .meta-info-item span {
+            color: rgba(255, 255, 255, 0.4);
             text-transform: uppercase;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .meta-info-item strong {
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        /* Flow-Based Release Timeline */
+        .release-timeline {
+            display: flex;
+            align-items: center;
+            position: relative;
+            padding: 8px 0;
+            margin: 4px 0;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+        }
+
+        .timeline-track {
+            position: absolute;
+            top: 26px;
+            left: 15%;
+            right: 15%;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(244, 117, 33, 0.1) 0%, rgba(244, 117, 33, 0.8) 50%, rgba(244, 117, 33, 0.1) 100%);
+            z-index: 1;
+        }
+
+        .timeline-node {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .timeline-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #0c0d12;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            margin-bottom: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .timeline-node.highlighted .timeline-dot {
+            background: var(--cr-orange);
+            border-color: var(--cr-orange);
+            box-shadow: 0 0 10px var(--cr-orange);
+            transform: scale(1.2);
+        }
+
+        .timeline-label {
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: var(--text-muted);
             letter-spacing: 0.8px;
         }
 
-        .seasonal-focus-meta strong {
+        .timeline-time {
             font-size: 11px;
-            font-weight: 800;
+            font-weight: 700;
             color: var(--text-main);
-            display: block;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            margin-top: 1px;
         }
 
-        /* Genre Pill Tags */
+        .timeline-node.highlighted .timeline-time {
+            color: var(--cr-orange);
+        }
+
+        /* Platform Badges */
+        .seasonal-focus-platforms {
+            display: flex;
+            gap: 10px;
+            margin-top: 2px;
+        }
+
+        .platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-main);
+            transition: all 0.25s ease;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .platform-badge img {
+            height: 16px;
+            object-fit: contain;
+        }
+
+        .platform-badge.platform-crunchyroll:hover {
+            background: rgba(244, 117, 33, 0.15);
+            border-color: rgba(244, 117, 33, 0.4);
+            box-shadow: 0 0 12px rgba(244, 117, 33, 0.2);
+        }
+
+        .platform-badge.platform-netflix:hover {
+            background: rgba(229, 9, 20, 0.15);
+            border-color: rgba(229, 9, 20, 0.4);
+            box-shadow: 0 0 12px rgba(229, 9, 20, 0.2);
+        }
+
+        /* ==================== DESIGN B Specific Styling ==================== */
+        .seasonal-sheet.design-b {
+            background: rgba(14, 16, 23, 0.65);
+            backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.8),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        .seasonal-sheet.design-b .sheet-backdrop {
+            display: none; /* No blurred background, pure glass */
+        }
+
+        .seasonal-sheet.design-b .seasonal-sheet-hero-container {
+            width: 280px;
+        }
+
+        .seasonal-sheet.design-b .seasonal-poster-wrapper {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Design B Details: Sleeker, spaced layout */
+        .seasonal-sheet.design-b .seasonal-focus-body {
+            padding: 38px 38px 24px 28px;
+            gap: 14px;
+        }
+
+        /* Timeline alternative for Design B: A clean horizontal badge set instead of nodes */
+        .seasonal-sheet.design-b .release-timeline {
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            padding: 0;
+            gap: 8px;
+        }
+        .seasonal-sheet.design-b .timeline-track {
+            display: none;
+        }
+        .seasonal-sheet.design-b .timeline-node {
+            flex: none;
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 6px 12px;
+            border-radius: 10px;
+        }
+        .seasonal-sheet.design-b .timeline-node.highlighted {
+            background: rgba(244, 117, 33, 0.08);
+            border-color: rgba(244, 117, 33, 0.3);
+        }
+        .seasonal-sheet.design-b .timeline-dot {
+            margin-bottom: 0;
+            width: 6px;
+            height: 6px;
+        }
+        .seasonal-sheet.design-b .timeline-label {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+        .seasonal-sheet.design-b .timeline-time {
+            font-size: 10px;
+            margin-top: 0;
+        }
+
+        /* ==================== DESIGN C Specific Styling ==================== */
+        .seasonal-sheet.design-c {
+            background: #090a0f;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.95);
+        }
+
+        .seasonal-sheet.design-c .sheet-backdrop {
+            opacity: 0.25;
+            filter: blur(80px) brightness(0.15);
+        }
+
+        .seasonal-sheet.design-c .seasonal-sheet-hero-container {
+            width: 280px;
+        }
+
+        .seasonal-sheet.design-c .seasonal-poster-wrapper {
+            width: 100%;
+            height: 100%;
+        }
+
+        .seasonal-sheet.design-c .seasonal-focus-body {
+            display: grid;
+            grid-template-columns: 1.25fr 0.75fr;
+            grid-template-rows: 1fr auto;
+            gap: 24px;
+            padding: 36px 30px 24px 30px;
+        }
+
+        .seasonal-sheet.design-c .body-main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            grid-column: 1;
+        }
+
+        .seasonal-sheet.design-c .body-side-panel {
+            grid-column: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-top: 14px;
+        }
+
+        .seasonal-sheet.design-c .seasonal-plan-slider {
+            grid-column: 1 / span 2;
+            grid-row: 2;
+            margin-top: 10px;
+        }
+
+        /* Toggle Horizontal vs Vertical Timelines based on selected design */
+        .seasonal-sheet.design-c .release-timeline,
+        .seasonal-sheet.design-d .release-timeline {
+            display: none !important;
+        }
+        .seasonal-sheet:not(.design-c):not(.design-d) .vertical-timeline-card {
+            display: none !important;
+        }
+
+        /* Vertical Timeline Card for Design C */
+        .vertical-timeline-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 18px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .vertical-timeline-card .card-title {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            padding-bottom: 8px;
+        }
+
+        .vertical-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: relative;
+            padding-left: 14px;
+        }
+
+        .vertical-timeline::before {
+            content: "";
+            position: absolute;
+            left: 4px;
+            top: 6px;
+            bottom: 6px;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .v-timeline-node {
+            display: flex;
+            align-items: flex-start;
+            position: relative;
+        }
+
+        .v-timeline-dot {
+            position: absolute;
+            left: -14px;
+            top: 4px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #090a0f;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            z-index: 2;
+            transition: all 0.3s ease;
+        }
+
+        .v-timeline-node.highlighted .v-timeline-dot {
+            background: var(--cr-orange);
+            border-color: var(--cr-orange);
+            box-shadow: 0 0 8px var(--cr-orange);
+            transform: scale(1.1);
+        }
+
+        .v-timeline-content {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .v-label {
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .v-time {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .v-timeline-node.highlighted .v-time {
+            color: var(--cr-orange);
+        }
+        /* ==================== DESIGN D Specific Styling ==================== */
+        /* Widescreen Hero Banner Top-Down Layout */
+        .seasonal-sheet.design-d {
+            flex-direction: column;
+            background: #090a0f;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.95);
+        }
+
+        .seasonal-sheet.design-d .sheet-backdrop {
+            display: none;
+        }
+
+        .seasonal-sheet.design-d .seasonal-sheet-hero-container {
+            width: 100%;
+            height: 200px;
+            overflow: hidden;
+        }
+
+        .seasonal-sheet.design-d .seasonal-poster-wrapper {
+            width: 100%;
+            height: 100%;
+        }
+
+        .seasonal-sheet.design-d .seasonal-focus-poster {
+            object-position: center 25%;
+        }
+
+        .seasonal-sheet.design-d .seasonal-sheet-hero-container::after {
+            background: linear-gradient(0deg, #090a0f 0%, rgba(9, 10, 15, 0.4) 60%, transparent 100%);
+        }
+
+        .seasonal-sheet.design-d .seasonal-focus-body {
+            padding: 16px 28px 24px 28px;
+            display: grid;
+            grid-template-columns: 1.25fr 0.75fr;
+            grid-template-rows: 1fr auto;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .seasonal-sheet.design-d .body-main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            grid-column: 1;
+        }
+
+        .seasonal-sheet.design-d .body-side-panel {
+            grid-column: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .seasonal-sheet.design-d .seasonal-plan-slider {
+            grid-column: 1 / span 2;
+            grid-row: 2;
+            margin-top: 6px;
+        }
+
+        .seasonal-sheet.design-d .release-timeline {
+            display: none !important;
+        }
+        /* ==================== DESIGN E Specific Styling ==================== */
+        /* Staggered Diagonal Release Timeline & Circular Badges */
+        .seasonal-sheet.design-e {
+            background: #090b10;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 45px 110px rgba(0, 0, 0, 0.98);
+        }
+
+        .seasonal-sheet.design-e .sheet-backdrop {
+            opacity: 0.25;
+            filter: blur(80px) brightness(0.12);
+        }
+
+        .seasonal-sheet.design-e .seasonal-sheet-hero-container {
+            width: 280px;
+        }
+
+        .seasonal-sheet.design-e .seasonal-poster-wrapper {
+            width: 100%;
+            height: 100%;
+        }
+
+        .seasonal-sheet.design-e .seasonal-focus-body {
+            padding: 40px 36px 28px 30px;
+            gap: 20px;
+        }
+
+        /* Circular Brand Platform Badges */
+        .seasonal-sheet.design-e .seasonal-focus-platforms {
+            display: flex;
+            gap: 12px;
+            margin-top: 4px;
+        }
+
+        .seasonal-sheet.design-e .platform-badge {
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        .seasonal-sheet.design-e .platform-badge span {
+            display: none;
+        }
+        .seasonal-sheet.design-e .platform-badge img {
+            height: 16px;
+            width: 16px;
+            object-fit: contain;
+        }
+
+        /* Editorial Info Bar */
+        .seasonal-sheet.design-e .meta-info-bar {
+            display: flex;
+            gap: 28px;
+            border-bottom: none;
+            padding-bottom: 0;
+            margin-top: 4px;
+        }
+        .seasonal-sheet.design-e .meta-info-item {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+        }
+        .seasonal-sheet.design-e .meta-info-item span {
+            font-size: 8px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 1px;
+        }
+        .seasonal-sheet.design-e .meta-info-item strong {
+            font-size: 13px;
+            color: var(--text-main);
+        }
+
+        /* Staggered Diagonal Release Timeline */
+        .seasonal-sheet.design-e .release-timeline {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            padding: 0;
+            margin: 10px 0;
+            gap: 12px;
+        }
+        .seasonal-sheet.design-e .timeline-track {
+            display: none;
+        }
+        .seasonal-sheet.design-e .timeline-node {
+            flex: none;
+            flex-direction: row;
+            align-items: center;
+            gap: 14px;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .seasonal-sheet.design-e .timeline-node:nth-child(2) {
+            margin-left: 24px;
+        }
+        .seasonal-sheet.design-e .timeline-node:nth-child(3) {
+            margin-left: 48px;
+        }
+        .seasonal-sheet.design-e .timeline-node:nth-child(4) {
+            margin-left: 72px;
+        }
+
+        .seasonal-sheet.design-e .timeline-dot {
+            width: 6px;
+            height: 6px;
+            margin-bottom: 0;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+        }
+        .seasonal-sheet.design-e .timeline-node.highlighted .timeline-dot {
+            background: var(--cr-orange);
+            box-shadow: 0 0 10px var(--cr-orange);
+            transform: scale(1.3);
+        }
+        .seasonal-sheet.design-e .timeline-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+        .seasonal-sheet.design-e .timeline-time {
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 0;
+            color: var(--text-main);
+        }
+        .seasonal-sheet.design-e .timeline-node.highlighted .timeline-time {
+            color: var(--cr-orange);
+        }
+        /* =================================================================== */
+
+        /* ==================== DESIGN F Specific Styling ==================== */
+        /* Overlapping Poster Bleed — poster dominates ~60%, frosted info strip floats over right portion */
+        .seasonal-sheet.design-f {
+            background: #08090e;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 50px 120px rgba(0, 0, 0, 0.98);
+        }
+
+        /* Full-bleed poster across the whole card with a deep right-side gradient */
+        .seasonal-sheet.design-f .sheet-backdrop {
+            opacity: 0.5;
+            filter: blur(60px) brightness(0.18);
+        }
+
+        .seasonal-sheet.design-f .seasonal-sheet-hero-container {
+            width: 52%;
+            flex-shrink: 0;
+        }
+
+        .seasonal-sheet.design-f .seasonal-poster-wrapper {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Strong directional gradient that lets the poster bleed into the right column */
+        .seasonal-sheet.design-f .seasonal-sheet-hero-container::after {
+            background: linear-gradient(90deg,
+                transparent 45%,
+                rgba(8, 9, 14, 0.6) 72%,
+                #08090e 100%
+            );
+        }
+
+        .seasonal-sheet.design-f .seasonal-focus-body {
+            flex-grow: 1;
+            margin-left: -120px; /* pulls the body OVER the poster fade */
+            padding: 40px 32px 28px 28px;
+            gap: 16px;
+            z-index: 10;
+            background: transparent;
+        }
+
+        /* Title gets a subtle text-shadow for legibility over the poster bleed */
+        .seasonal-sheet.design-f .seasonal-focus-title {
+            font-size: 26px;
+            font-weight: 900;
+            text-shadow: 0 2px 20px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Frosted Glass Shelf — wraps all meta into a glassmorphic floating infobar */
+        .seasonal-sheet.design-f .frosted-meta-shelf {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 4px;
+        }
+
+        .seasonal-sheet.design-f .frosted-top-row {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .seasonal-sheet.design-f .frosted-stat {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .seasonal-sheet.design-f .frosted-stat span {
+            font-size: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.35);
+        }
+
+        .seasonal-sheet.design-f .frosted-stat strong {
+            font-size: 13px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        /* Divider inside frosted shelf */
+        .seasonal-sheet.design-f .frosted-divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.06);
+            margin: 2px 0;
+        }
+
+        /* Stacked horizontal airing row inside frosted shelf */
+        .seasonal-sheet.design-f .frosted-schedule {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .seasonal-sheet.design-f .frosted-schedule-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .seasonal-sheet.design-f .frosted-schedule-item span {
+            font-size: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .seasonal-sheet.design-f .frosted-schedule-item strong {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .seasonal-sheet.design-f .frosted-schedule-item.active strong {
+            color: var(--cr-orange);
+        }
+
+        /* Platform Badges inline in frosted shelf */
+        .seasonal-sheet.design-f .frosted-platforms {
+            display: flex;
+            gap: 10px;
+            margin-left: auto;
+        }
+
+        .seasonal-sheet.design-f .frosted-platforms .platform-badge {
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .seasonal-sheet.design-f .frosted-platforms .platform-badge span {
+            display: none;
+        }
+
+        .seasonal-sheet.design-f .frosted-platforms .platform-badge img {
+            height: 14px;
+            width: 14px;
+            object-fit: contain;
+        }
+
+        /* Hide the default meta-bar and timeline in design-f */
+        .seasonal-sheet.design-f .meta-info-bar,
+        .seasonal-sheet.design-f .release-timeline,
+        .seasonal-sheet.design-f .seasonal-focus-platforms {
+            display: none !important;
+        }
+
+        /* Show the frosted shelf only in design-f */
+        .seasonal-sheet:not(.design-f) .frosted-meta-shelf {
+            display: none !important;
+        }
+
+        .seasonal-sheet.design-f .seasonal-description {
+            font-size: 12px;
+            line-height: 1.7;
+            -webkit-line-clamp: 3;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        /* =================================================================== */
+
+        /* Genre Tags */
         .seasonal-genres {
             display: flex;
             flex-wrap: wrap;
             gap: 6px;
-            margin-top: 2px;
         }
 
         .seasonal-genres span {
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: var(--text-main);
-            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.02);
             border-radius: 8px;
             padding: 5px 12px;
-            font-size: 9px;
+            font-size: 10px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.8px;
-            transition: all 0.25s ease;
+            transition: all 0.2s ease;
         }
 
         .seasonal-genres span:hover {
-            background: rgba(244, 117, 33, 0.15);
             border-color: var(--cr-orange);
             color: var(--cr-orange);
-            box-shadow: 0 0 15px rgba(244, 117, 33, 0.2);
-            transform: translateY(-1px);
+            background: rgba(244, 117, 33, 0.08);
         }
 
-        /* Description block */
+        /* Description Content */
         .seasonal-description {
-            font-size: 12px;
-            line-height: 1.6;
+            font-size: 12.5px;
+            line-height: 1.65;
             color: var(--text-muted);
-            white-space: pre-line;
-            margin-top: 4px;
-            padding-right: 5px;
+            margin: 2px 0;
         }
 
-        /* iOS-like Slider Component */
+        /* Interactive Plan Slider */
         .seasonal-plan-slider {
             margin-top: auto;
             width: 100%;
@@ -416,6 +1082,8 @@
             top: 20px;
             right: 20px;
             z-index: 1000;
+            display: flex;
+            gap: 10px;
         }
 
         button.btn-trigger {
@@ -439,6 +1107,7 @@
 <body>
 
     <div class="control-panel">
+        <button class="btn-trigger" style="background: #1a1c23; border: 1px solid rgba(255, 255, 255, 0.15);" onclick="toggleDesign()">Switch Layout Design</button>
         <button class="btn-trigger" onclick="toggleModal()">Toggle Slide Modal</button>
     </div>
 
@@ -456,9 +1125,9 @@
     <!-- Slide Modal Stage -->
     <div class="seasonal-stage detail-open" id="seasonal-stage">
         <div class="seasonal-focus" id="seasonal-focus">
-            <div class="seasonal-sheet">
-                <!-- Ambient Backdrop Blur -->
-                <div class="seasonal-sheet-backdrop"></div>
+            <div class="seasonal-sheet design-a" id="seasonal-sheet">
+                <!-- Immersive Blurred Backdrop -->
+                <div class="sheet-backdrop"></div>
 
                 <!-- Custom Top Tab Handle -->
                 <button class="seasonal-focus-back" type="button" id="seasonal-focus-back" aria-label="Close details">
@@ -467,57 +1136,154 @@
                     </svg>
                 </button>
 
-                <!-- Floating Poster Hero -->
-                <div class="seasonal-sheet-hero">
-                    <div class="seasonal-focus-poster-wrapper">
+                <!-- Left Side Poster Column (Floating/Tilted Frame) -->
+                <div class="seasonal-sheet-hero-container">
+                    <div class="seasonal-poster-wrapper">
                         <img class="seasonal-focus-poster" src="assets/moonlight-fantasy.jpg" alt="Poster Image">
                     </div>
                 </div>
 
-                <!-- Detail Body Panel -->
+                <!-- Right Side Detail Panel -->
                 <div class="seasonal-focus-body">
-                    <div class="seasonal-focus-kicker">Upcoming</div>
-                    <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
-                    
-                    <div class="seasonal-countdown" id="prototype-countdown">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
-                            <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                        Airing in 2d 6h 26m 8s
-                    </div>
-                    
-                    <div class="seasonal-focus-meta">
-                        <div>
-                            <span>Premiere</span>
-                            <strong>Oct 2026</strong>
+                    <!-- Left Column (Description, Genres, metadata) -->
+                    <div class="body-main-content">
+                        <div class="seasonal-focus-kicker">Upcoming</div>
+                        <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
+                        
+                        <div class="seasonal-countdown" id="prototype-countdown">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
+                                <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+                            </svg>
+                            Airing in 2d 6h 26m 8s
                         </div>
-                        <div>
-                            <span>Raw JP</span>
-                            <strong>Wed 22:30</strong>
+                        
+                        <!-- Streaming Platforms -->
+                        <div class="seasonal-focus-platforms">
+                            <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
+                                <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
+                                <span>Crunchyroll</span>
+                            </span>
+                            <span class="platform-badge platform-netflix" title="Netflix">
+                                <img src="icons/netflix-logo-icon.svg" alt="Netflix">
+                                <span>Netflix</span>
+                            </span>
                         </div>
-                        <div>
-                            <span>Sub</span>
-                            <strong>Wed 23:00</strong>
+                        
+                        <!-- Clean Editorial Metadata Bar (Non-Boxy) -->
+                        <div class="meta-info-bar">
+                            <div class="meta-info-item">
+                                <span>Premiere</span>
+                                <strong>Oct 2026</strong>
+                            </div>
+                            <div class="meta-info-item">
+                                <span>Studio</span>
+                                <strong>White Fox</strong>
+                            </div>
                         </div>
-                        <div>
-                            <span>Dub</span>
-                            <strong>Thu 00:30</strong>
+
+                        <!-- Horizontal Flow-Based Release Timeline (Design A & B only) -->
+                        <div class="release-timeline">
+                            <div class="timeline-track"></div>
+                            <div class="timeline-node">
+                                <span class="timeline-dot"></span>
+                                <span class="timeline-label">Raw JP</span>
+                                <span class="timeline-time">Wed 22:30</span>
+                            </div>
+                            <div class="timeline-node highlighted">
+                                <span class="timeline-dot"></span>
+                                <span class="timeline-label">Subtitled</span>
+                                <span class="timeline-time">Wed 23:00</span>
+                            </div>
+                            <div class="timeline-node">
+                                <span class="timeline-dot"></span>
+                                <span class="timeline-label">Dubbed</span>
+                                <span class="timeline-time">Thu 00:30</span>
+                            </div>
                         </div>
-                        <div>
-                            <span>Studio</span>
-                            <strong>White Fox</strong>
+
+                        <div class="seasonal-genres">
+                            <span>Thriller</span>
+                            <span>Isekai</span>
+                            <span>Drama</span>
+                            <span>Fantasy</span>
+                        </div>
+
+                        <div class="seasonal-description">
+                            Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny.
+                        </div>
+
+                        <!-- Frosted Meta Shelf (Design F only) -->
+                        <div class="frosted-meta-shelf">
+                            <div class="frosted-top-row">
+                                <div class="frosted-stat">
+                                    <span>Premiere</span>
+                                    <strong>Oct 2026</strong>
+                                </div>
+                                <div class="frosted-stat">
+                                    <span>Studio</span>
+                                    <strong>White Fox</strong>
+                                </div>
+                                <div class="frosted-stat">
+                                    <span>Episodes</span>
+                                    <strong>TBA</strong>
+                                </div>
+                                <div class="frosted-platforms">
+                                    <span class="platform-badge platform-crunchyroll" title="Crunchyroll">
+                                        <img src="icons/Crunchyroll-Logo.wine.svg" alt="Crunchyroll">
+                                        <span>Crunchyroll</span>
+                                    </span>
+                                    <span class="platform-badge platform-netflix" title="Netflix">
+                                        <img src="icons/netflix-logo-icon.svg" alt="Netflix">
+                                        <span>Netflix</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="frosted-divider"></div>
+                            <div class="frosted-schedule">
+                                <div class="frosted-schedule-item">
+                                    <span>Raw JP</span>
+                                    <strong>Wed 22:30</strong>
+                                </div>
+                                <div class="frosted-schedule-item active">
+                                    <span>Subtitled</span>
+                                    <strong>Wed 23:00</strong>
+                                </div>
+                                <div class="frosted-schedule-item">
+                                    <span>Dubbed</span>
+                                    <strong>Thu 00:30</strong>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="seasonal-genres">
-                        <span>Thriller</span>
-                        <span>Isekai</span>
-                        <span>Drama</span>
-                        <span>Fantasy</span>
-                    </div>
-
-                    <div class="seasonal-description">
-                        Following the hard-fought victory at the Sanctuary, Subaru Natsuki seeks to protect Emilia and his friends from the shadows of the Witch Cult. However, the arrival of new Sin Archbishops in the water gate city of Priestella threatens to plunge the kingdom of Lugnica into despair once more. Subaru must face death again to rewrite destiny.
+                    <!-- Right Column (Vertical Schedule Card for Design C) -->
+                    <div class="body-side-panel">
+                        <div class="vertical-timeline-card">
+                            <div class="card-title">Airing Schedule</div>
+                            <div class="vertical-timeline">
+                                <div class="v-timeline-node">
+                                    <div class="v-timeline-dot"></div>
+                                    <div class="v-timeline-content">
+                                        <span class="v-label">Raw JP</span>
+                                        <span class="v-time">Wed 22:30</span>
+                                    </div>
+                                </div>
+                                <div class="v-timeline-node highlighted">
+                                    <div class="v-timeline-dot"></div>
+                                    <div class="v-timeline-content">
+                                        <span class="v-label">Subtitled</span>
+                                        <span class="v-time">Wed 23:00</span>
+                                    </div>
+                                </div>
+                                <div class="v-timeline-node">
+                                    <div class="v-timeline-dot"></div>
+                                    <div class="v-timeline-content">
+                                        <span class="v-label">Dubbed</span>
+                                        <span class="v-time">Thu 00:30</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Slider -->
@@ -530,10 +1296,33 @@
     <script>
         const stage = document.getElementById('seasonal-stage');
         const focus = document.getElementById('seasonal-focus');
+        const sheet = document.getElementById('seasonal-sheet');
         const backBtn = document.getElementById('seasonal-focus-back');
         
         let seasonalSheetOverscroll = 0;
         let seasonalGlowTimeout = null;
+
+        function toggleDesign() {
+            if (sheet.classList.contains('design-a')) {
+                sheet.classList.remove('design-a');
+                sheet.classList.add('design-b');
+            } else if (sheet.classList.contains('design-b')) {
+                sheet.classList.remove('design-b');
+                sheet.classList.add('design-c');
+            } else if (sheet.classList.contains('design-c')) {
+                sheet.classList.remove('design-c');
+                sheet.classList.add('design-d');
+            } else if (sheet.classList.contains('design-d')) {
+                sheet.classList.remove('design-d');
+                sheet.classList.add('design-e');
+            } else if (sheet.classList.contains('design-e')) {
+                sheet.classList.remove('design-e');
+                sheet.classList.add('design-f');
+            } else {
+                sheet.classList.remove('design-f');
+                sheet.classList.add('design-a');
+            }
+        }
 
         function toggleModal() {
             if (stage.classList.contains('detail-open')) {
