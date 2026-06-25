@@ -479,11 +479,11 @@
                     <div class="seasonal-focus-kicker">Upcoming</div>
                     <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
                     
-                    <div class="seasonal-countdown">
+                    <div class="seasonal-countdown" id="prototype-countdown">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                             <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
                         </svg>
-                        Airing in 2 days 6 hours
+                        Airing in 2d 6h 26m 8s
                     </div>
                     
                     <div class="seasonal-focus-meta">
@@ -590,6 +590,36 @@
                 }
             }
         }, { passive: false });
+
+        // Real-Time Countdown Ticker
+        const countdownEl = document.getElementById('prototype-countdown');
+        const targetTime = Date.now() + (2 * 24 * 3600 + 6 * 3600 + 26 * 60 + 8) * 1000;
+
+        function updateCountdown() {
+            const diff = targetTime - Date.now();
+            if (diff <= 0) {
+                countdownEl.innerHTML = `
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
+                        <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    Airing Now!
+                `;
+                return;
+            }
+            const days = Math.floor(diff / (24 * 3600 * 1000));
+            const hours = Math.floor((diff % (24 * 3600 * 1000)) / (3600 * 1000));
+            const minutes = Math.floor((diff % (3600 * 1000)) / (60 * 1000));
+            const seconds = Math.floor((diff % (60 * 1000)) / 1000);
+
+            countdownEl.innerHTML = `
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
+                    <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                Airing in ${days}d ${hours}h ${minutes}m ${seconds}s
+            `;
+        }
+        setInterval(updateCountdown, 1000);
+        updateCountdown();
     </script>
 </body>
 </html>
