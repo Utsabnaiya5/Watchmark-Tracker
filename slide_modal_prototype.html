@@ -202,9 +202,27 @@
         .modal-global-header {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 2px;
             padding-bottom: 12px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .kicker-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .airing-tag {
+            font-size: 8px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #46d369;
+            border: 1px solid rgba(70, 211, 105, 0.35);
+            background: rgba(70, 211, 105, 0.08);
+            border-radius: 4px;
+            padding: 1px 5px;
         }
 
         .seasonal-focus-kicker {
@@ -810,7 +828,10 @@
 
                     <!-- Global Header (Full Width for Balanced Symmetry) -->
                     <div class="modal-global-header">
-                        <div class="seasonal-focus-kicker">Upcoming</div>
+                        <div class="kicker-row">
+                            <div class="seasonal-focus-kicker">Upcoming</div>
+                            <span class="airing-tag">Airing</span>
+                        </div>
                         <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
 
                         <!-- Spec columns: Studio / Format / Season - below title -->
@@ -828,7 +849,6 @@
                                 <div class="specs-values">Fall 2026</div>
                             </div>
                         </div>
-
                         <div class="seasonal-countdown" id="prototype-countdown">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                                 <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
