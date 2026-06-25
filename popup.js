@@ -3119,13 +3119,13 @@ seasonalFocus?.addEventListener('wheel', (event) => {
         seasonalSheetOverscroll += Math.abs(event.deltaY);
         if (sheet) {
             const translateOffset = Math.min(seasonalSheetOverscroll * 0.35, 25);
-            sheet.style.transition = 'none';
+            sheet.style.transition = 'transform 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
             sheet.style.transform = `translateY(${translateOffset}px)`;
         }
         clearTimeout(seasonalGlowTimeout);
         seasonalGlowTimeout = setTimeout(() => {
             if (sheet) {
-                sheet.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
+                sheet.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
                 sheet.style.transform = 'translateY(0)';
             }
             seasonalSheetOverscroll = 0;
@@ -3140,7 +3140,7 @@ seasonalFocus?.addEventListener('wheel', (event) => {
     } else {
         seasonalSheetOverscroll = 0;
         if (sheet && sheet.style.transform && sheet.style.transform !== 'translateY(0px)') {
-            sheet.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
+            sheet.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
             sheet.style.transform = 'translateY(0)';
         }
     }
