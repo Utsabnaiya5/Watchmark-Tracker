@@ -599,6 +599,7 @@ async function updateMALList(mal_id, eps, crStatus, score) {
     const token = data.mal_access_token;
     if (!token) throw new SyncAuthError('mal', 'missing');
 
+    console.log(`[Sync Engine] [API Request] [MAL] Preparing list status fetch for mal_id: ${mal_id}`);
     let malStatus = crStatus;
     let isRewatching = null;
     let numTimesRewatched = null;
@@ -608,16 +609,20 @@ async function updateMALList(mal_id, eps, crStatus, score) {
         isRewatching = true;
     }
 
+    const getStartTime = Date.now();
     try {
         const getRes = await fetch(`https://api.myanimelist.net/v2/anime/${mal_id}?fields=my_list_status`, {
             headers: { 'Authorization': `Bearer ${token}` }
         });
+        const getElapsed = Date.now() - getStartTime;
         if (isUnauthorizedStatus(getRes.status)) {
+            console.error(`[Sync Engine] [API Response] [MAL] Fetch failed (401 Unauthorized) in ${getElapsed}ms. Token expired.`);
             await clearServiceAuth('mal');
             throw new SyncAuthError('mal', 'expired');
         }
         if (getRes.ok) {
             const malData = await getRes.json();
+            console.log(`[Sync Engine] [API Response] [MAL] Current state fetched successfully in ${getElapsed}ms:`, malData);
             if (malData.my_list_status) {
                 const currentMalStatus = malData.my_list_status.status;
                 const currentIsRewatching = malData.my_list_status.is_rewatching;
@@ -636,10 +641,12 @@ async function updateMALList(mal_id, eps, crStatus, score) {
                 
                 if (!crStatus) malStatus = currentMalStatus;
             }
+        } else {
+            console.warn(`[Sync Engine] [API Response] [MAL] Fetch returned non-OK status ${getRes.status} in ${getElapsed}ms.`);
         }
     } catch (e) {
         if (isSyncAuthError(e)) throw e;
-        console.error("Rewatch Auto-Detect Failed", e);
+        console.error("[Sync Engine] [MAL] Rewatch Auto-Detect / Fetch Failed:", e);
     }
 
     const params = new URLSearchParams();
@@ -657,6 +664,8 @@ async function updateMALList(mal_id, eps, crStatus, score) {
         params.append('finish_date', `${yyyy}-${mm}-${dd}`);
     }
 
+    console.log(`[Sync Engine] [API Request] [MAL] Sending list update for mal_id: ${mal_id}. Payload:`, params.toString());
+    const putStartTime = Date.now();
     const res = await fetch(`https://api.myanimelist.net/v2/anime/${mal_id}/my_list_status`, {
         method: 'PUT',
         headers: {
@@ -665,13 +674,21 @@ async function updateMALList(mal_id, eps, crStatus, score) {
         },
         body: params.toString()
     });
+    const putElapsed = Date.now() - putStartTime;
 
     if (isUnauthorizedStatus(res.status)) {
+        console.error(`[Sync Engine] [API Response] [MAL] Update failed (401 Unauthorized) in ${putElapsed}ms.`);
         await clearServiceAuth('mal');
         throw new SyncAuthError('mal', 'expired');
     }
-    if (!res.ok) throw new Error(`MAL API Error: ${await res.text()}`);
-    return await res.json();
+    if (!res.ok) {
+        const errText = await res.text();
+        console.error(`[Sync Engine] [API Response] [MAL] Update failed (HTTP ${res.status}) in ${putElapsed}ms. Error:`, errText);
+        throw new Error(`MAL API Error: ${errText}`);
+    }
+    const resJson = await res.json();
+    console.log(`[Sync Engine] [API Response] [MAL] Update succeeded (HTTP ${res.status}) in ${putElapsed}ms. Result:`, resJson);
+    return resJson;
 }
 
 // ==========================================
@@ -696,6 +713,8 @@ async function executeAniListQuery(query, variables) {
         await sleep((waitSecs * 1000) + 1000);
     }
 
+    console.log(`[Sync Engine] [API Request] [AniList] Sending GraphQL query. Variables:`, variables);
+    const startTime = Date.now();
     let res;
     try {
         res = await fetch('https://graphql.anilist.co', {
@@ -704,7 +723,8 @@ async function executeAniListQuery(query, variables) {
             body: JSON.stringify({ query, variables })
         });
     } catch (networkError) {
-        // Catches lack of connection right before sending query
+        const elapsed = Date.now() - startTime;
+        console.error(`[Sync Engine] [API Failure] [AniList] Network error after ${elapsed}ms:`, networkError);
         broadcastToPopup("GLOBAL_TOAST", { 
             type: 'error', 
             message: 'Network Error: Lost connection to AniList tracking servers.' 
@@ -712,6 +732,7 @@ async function executeAniListQuery(query, variables) {
         throw networkError;
     }
 
+    const elapsed = Date.now() - startTime;
     let remaining = res.headers.get('X-RateLimit-Remaining');
     let reset = res.headers.get('X-RateLimit-Reset');
     let retryAfter = res.headers.get('Retry-After');
@@ -722,13 +743,19 @@ async function executeAniListQuery(query, variables) {
     if (res.status === 429) {
         let waitTime = retryAfter ? parseInt(retryAfter) : (alReset - Math.floor(Date.now()/1000));
         if (waitTime < 1) waitTime = 30; 
-        console.log(`[Rate Limit] 429 Hit. Retrying in ${waitTime}s...`);
+        console.log(`[Sync Engine] [API Response] [AniList] [429 Rate Limit] Hit. Latency: ${elapsed}ms. Retrying in ${waitTime}s...`);
         await sleep((waitTime * 1000) + 1000);
         return await executeAniListQuery(query, variables); 
     }
 
-    if (!res.ok) throw new Error(`AniList HTTP ${res.status}`);
-    return await res.json();
+    if (!res.ok) {
+        console.error(`[Sync Engine] [API Response] [AniList] Error HTTP ${res.status} received in ${elapsed}ms.`);
+        throw new Error(`AniList HTTP ${res.status}`);
+    }
+
+    const resJson = await res.json();
+    console.log(`[Sync Engine] [API Response] [AniList] Success (HTTP ${res.status}) in ${elapsed}ms. Data:`, resJson);
+    return resJson;
 }
 
 async function authenticateAniList() {
@@ -781,11 +808,14 @@ async function updateAniList(anilist_id, eps, crStatus, score) {
     if (crStatus && statusMap[crStatus]) variables.status = statusMap[crStatus];
     if (score !== null && score !== undefined) variables.scoreRaw = parseInt(score) * 10; 
 
+    console.log(`[Sync Engine] [API Request] [AniList] Sending list update for anilist_id: ${anilist_id}. Variables:`, variables);
+    const startTime = Date.now();
     let res = await fetch('https://graphql.anilist.co', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables })
     });
+    const elapsed = Date.now() - startTime;
     const bodyText = await res.text();
     let body = null;
     try {
@@ -793,13 +823,20 @@ async function updateAniList(anilist_id, eps, crStatus, score) {
     } catch (e) { }
 
     if (isUnauthorizedStatus(res.status) || hasAniListAuthError(body)) {
+        console.error(`[Sync Engine] [API Response] [AniList] Update failed (401 Unauthorized) in ${elapsed}ms.`);
         await clearServiceAuth('anilist');
         throw new SyncAuthError('anilist', 'expired');
     }
-    if (!res.ok) throw new Error(`AniList API Error: ${bodyText}`);
-    if (body && Array.isArray(body.errors) && body.errors.length > 0) {
-        throw new Error(`AniList API Error: ${body.errors.map((error) => error.message).join(' | ')}`);
+    if (!res.ok) {
+        console.error(`[Sync Engine] [API Response] [AniList] Update failed (HTTP ${res.status}) in ${elapsed}ms. Error:`, bodyText);
+        throw new Error(`AniList API Error: ${bodyText}`);
     }
+    if (body && Array.isArray(body.errors) && body.errors.length > 0) {
+        const errMsgs = body.errors.map((error) => error.message).join(' | ');
+        console.error(`[Sync Engine] [API Response] [AniList] GraphQL errors returned in ${elapsed}ms:`, errMsgs);
+        throw new Error(`AniList API Error: ${errMsgs}`);
+    }
+    console.log(`[Sync Engine] [API Response] [AniList] Update succeeded (HTTP ${res.status}) in ${elapsed}ms. Result:`, body);
     return body;
 }
 
@@ -3511,22 +3548,34 @@ let crSeriesMetaCache = {};
 
 async function fetchCRSeasonMeta(seriesId, seasonId) {
     const cacheKey = `${seriesId}_${seasonId}`;
-    if (crSeriesMetaCache[cacheKey]) return crSeriesMetaCache[cacheKey];
+    if (crSeriesMetaCache[cacheKey]) {
+        console.log(`[Sync Engine] [Cache Hit] [Crunchyroll CMS] metadata found for seriesId: ${seriesId}, seasonId: ${seasonId}:`, crSeriesMetaCache[cacheKey]);
+        return crSeriesMetaCache[cacheKey];
+    }
 
+    console.log(`[Sync Engine] [API Request] [Crunchyroll CMS] Fetching seasons metadata for seriesId: ${seriesId}, seasonId: ${seasonId}`);
     let token = await getValidCrToken();
+    const startTime = Date.now();
 
     try {
         const url = `https://www.crunchyroll.com/content/v2/cms/series/${seriesId}/seasons?locale=en-US`;
         let res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
         
         if (res.status === 401 || res.status === 403) {
+            console.warn(`[Sync Engine] [API Response] [Crunchyroll CMS] Auth expired (HTTP ${res.status}). Refreshing token...`);
             await chrome.storage.local.remove("cr_token");
             token = await fetchTokenFromActiveOrGhost();
             res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
         }
 
-        if (!res.ok) return null;
+        const elapsed = Date.now() - startTime;
+        if (!res.ok) {
+            console.error(`[Sync Engine] [API Response] [Crunchyroll CMS] Fetch failed (HTTP ${res.status}) in ${elapsed}ms for seriesId: ${seriesId}`);
+            return null;
+        }
+
         let json = await res.json();
+        console.log(`[Sync Engine] [API Response] [Crunchyroll CMS] Fetch succeeded (HTTP ${res.status}) in ${elapsed}ms. Found ${json.data ? json.data.length : 0} seasons.`);
         
         let targetTotal = null;
         let accumulatedOffset = 0;
@@ -3548,9 +3597,11 @@ async function fetchCRSeasonMeta(seriesId, seasonId) {
             };
         }
         
-        return crSeriesMetaCache[cacheKey] || null;
+        const finalMeta = crSeriesMetaCache[cacheKey] || null;
+        console.log(`[Sync Engine] [Crunchyroll CMS] Resolved metadata for cacheKey: ${cacheKey}:`, finalMeta);
+        return finalMeta;
     } catch (e) {
-        console.error("Failed to fetch CR CMS meta", e);
+        console.error(`[Sync Engine] [API Failure] [Crunchyroll CMS] Fetch failed for seriesId: ${seriesId} in ${Date.now() - startTime}ms:`, e);
         return null;
     }
 }
@@ -5314,29 +5365,41 @@ function mapAniListStatus(status) {
 }
 
 async function fetchManualAccountState(malId, anilistId) {
+    console.log(`[Sync Engine] [API Request] [Manual Account State] Fetching remote state. malId: ${malId}, anilistId: ${anilistId}`);
     const tokens = await chrome.storage.local.get(['mal_access_token', 'anilist_access_token']);
 
     if (malId && tokens.mal_access_token) {
+        console.log(`[Sync Engine] [API Request] [Manual Account State] Fetching MAL status for mal_id: ${malId}`);
+        const startTime = Date.now();
         try {
             const res = await fetch(`https://api.myanimelist.net/v2/anime/${malId}?fields=my_list_status`, {
                 headers: { 'Authorization': `Bearer ${tokens.mal_access_token}` }
             });
+            const elapsed = Date.now() - startTime;
             if (res.ok) {
                 const data = await res.json();
                 const list = data.my_list_status;
                 if (list) {
-                    return {
+                    const resolved = {
                         found: true,
                         status: list.is_rewatching ? 'rewatching' : (list.status || null),
                         eps: Number.isFinite(Number(list.num_episodes_watched)) ? Number(list.num_episodes_watched) : null,
                         userRating: list.score || null
                     };
+                    console.log(`[Sync Engine] [API Response] [Manual Account State] MAL resolved status in ${elapsed}ms:`, resolved);
+                    return resolved;
                 }
+            } else {
+                console.warn(`[Sync Engine] [API Response] [Manual Account State] MAL fetch failed (HTTP ${res.status}) in ${elapsed}ms`);
             }
-        } catch (e) { }
+        } catch (e) {
+            console.error(`[Sync Engine] [API Failure] [Manual Account State] MAL fetch error:`, e);
+        }
     }
 
     if (anilistId && tokens.anilist_access_token) {
+        console.log(`[Sync Engine] [API Request] [Manual Account State] Fetching AniList status for anilistId: ${anilistId}`);
+        const startTime = Date.now();
         try {
             const query = `query ($id: Int) { Media(id: $id, type: ANIME) { mediaListEntry { status progress score(format: POINT_10) } } }`;
             const res = await fetch('https://graphql.anilist.co', {
@@ -5344,21 +5407,29 @@ async function fetchManualAccountState(malId, anilistId) {
                 headers: { 'Authorization': `Bearer ${tokens.anilist_access_token}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ query, variables: { id: parseInt(anilistId, 10) } })
             });
+            const elapsed = Date.now() - startTime;
             if (res.ok) {
                 const data = await res.json();
                 const list = data.data?.Media?.mediaListEntry;
                 if (list) {
-                    return {
+                    const resolved = {
                         found: true,
                         status: mapAniListStatus(list.status),
                         eps: Number.isFinite(Number(list.progress)) ? Number(list.progress) : null,
                         userRating: list.score || null
                     };
+                    console.log(`[Sync Engine] [API Response] [Manual Account State] AniList resolved status in ${elapsed}ms:`, resolved);
+                    return resolved;
                 }
+            } else {
+                console.warn(`[Sync Engine] [API Response] [Manual Account State] AniList fetch failed (HTTP ${res.status}) in ${elapsed}ms`);
             }
-        } catch (e) { }
+        } catch (e) {
+            console.error(`[Sync Engine] [API Failure] [Manual Account State] AniList fetch error:`, e);
+        }
     }
 
+    console.log(`[Sync Engine] [Manual Account State] No remote state found for malId: ${malId}, anilistId: ${anilistId}`);
     return { found: false };
 }
 
@@ -6717,6 +6788,7 @@ async function completeOverflowParentSeason(parentCompletion, task) {
 
 async function startQueueWorker(options = {}) {
     if (isProcessing) return;
+    console.log(`[Sync Engine] [Queue Worker] Initializing sync queue worker. Queue size: ${processQueue.length}`);
     isProcessing = true;
     syncCancelRequested = false;
     const workerRunId = ++syncWorkerRunId;
@@ -6731,6 +6803,7 @@ async function startQueueWorker(options = {}) {
         const relCurrent = Number.isFinite(Number(task.progress.currentRel)) ? Number(task.progress.currentRel) : task.progress.watchedRel;
         let finalStatus = task.progress.status;
         
+        console.log(`[Sync Engine] [Queue Worker] Processing task: "${task.rawSeries}". Source: ${task.source}, crWatched: ${crWatched}, crCurrent: ${crCurrent}, relCurrent: ${relCurrent}, status: ${finalStatus}`);
         broadcastToPopup("SYNC_LOG", { text: `Processing: ${task.rawSeries}...` });
 
         let mem = syncMemory[baseSeriesId];
@@ -6756,6 +6829,7 @@ async function startQueueWorker(options = {}) {
         let expectedStatus = (mem && mem.status_locked) ? mem.status : finalStatus;
 
         if (task.source === 'History' && mem && Number.isFinite(Number(mem.cr_eps)) && Number(mem.cr_eps) > crWatched) {
+            console.log(`[Sync Engine] [Queue Worker] Skipping task for "${task.rawSeries}". Cached progress (${mem.cr_eps}) is newer than history progress (${crWatched}).`);
             stats.skipped++;
             syncSessionState.stats = stats;
             broadcastToPopup("SYNC_LOG", { text: `History item is older than cached progress. Keeping cache.` });
@@ -6780,6 +6854,7 @@ async function startQueueWorker(options = {}) {
             && mem.cr_eps === crWatched
             && mem.status === expectedStatus
         ) {
+            console.log(`[Sync Engine] [Queue Worker] Skipping task for "${task.rawSeries}". Cached state matches current progress (${crWatched}) and status (${expectedStatus}).`);
             if (!mem.anilist_id && mem.mal_id) {
                 executeAniListQuery(`query ($id: Int) { Media(idMal: $id, type: ANIME) { id } }`, { id: parseInt(mem.mal_id) })
                     .then(data => {
@@ -6975,6 +7050,7 @@ async function startQueueWorker(options = {}) {
         
         let animeData = resolved.animeData;
         let seriesId = resolved.seriesId;
+        console.log(`[Sync Engine] [Queue Worker] Match resolution result for "${task.rawSeries}": matched: ${!!animeData}, seriesId: ${seriesId}`, animeData ? { title: animeData.title, mal_id: animeData.mal_id, anilist_id: animeData.anilist_id } : {});
         const relDelta = Number.isFinite(Number(relCurrent)) && Number.isFinite(Number(task.progress.watchedRel))
             ? Math.max(0, Number(relCurrent) - Number(task.progress.watchedRel))
             : null;
@@ -7042,6 +7118,7 @@ async function startQueueWorker(options = {}) {
 
             stats.failed++;
             syncSessionState.stats = stats;
+            console.log(`[Sync Engine] [Queue Worker] Failed to find match for "${task.rawSeries}" in local database.`);
             broadcastToPopup("SYNC_LOG", { text: `Failed to find match in database.` });
             let fallbackTop10 = [];
             try { 
@@ -7417,6 +7494,7 @@ async function startQueueWorker(options = {}) {
         }
         if (shouldStopSyncWorker()) break;
         try {
+            console.log(`[Sync Engine] [Queue Worker] Pushing update to tracking servers for "${animeData.title || task.rawSeries}". anilist_id: ${animeData.anilist_id}, mal_id: ${animeData.mal_id}, finalWatched: ${finalWatched}, finalStatus: ${finalStatus}`);
             broadcastToPopup("SYNC_LOG", { text: `Pushing update to databases...` });
             await pushSyncUpdate(animeData.anilist_id, animeData.mal_id, finalWatched, finalStatus, null);
             if (shouldStopSyncWorker()) break;
@@ -9892,16 +9970,30 @@ function ensureCrunchyrollContentScripts() {
 }
 
 async function fetchEpisodeMetadata(episodeId) {
+    console.log(`[Sync Engine] [API Request] [Crunchyroll CMS Object] Fetching episode metadata for episodeId: ${episodeId}`);
     let token = await getValidCrToken();
     const url = `https://www.crunchyroll.com/content/v2/cms/objects/${episodeId}?locale=en-US`;
-    let res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
-    if (res.status === 401 || res.status === 403) {
-        await chrome.storage.local.remove("cr_token");
-        token = await fetchTokenFromActiveOrGhost();
-        res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
+    const startTime = Date.now();
+    try {
+        let res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
+        if (res.status === 401 || res.status === 403) {
+            console.warn(`[Sync Engine] [API Response] [Crunchyroll CMS Object] Auth expired (HTTP ${res.status}). Refreshing token...`);
+            await chrome.storage.local.remove("cr_token");
+            token = await fetchTokenFromActiveOrGhost();
+            res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
+        }
+        const elapsed = Date.now() - startTime;
+        if (!res.ok) {
+            console.error(`[Sync Engine] [API Response] [Crunchyroll CMS Object] Fetch failed (HTTP ${res.status}) in ${elapsed}ms for episodeId: ${episodeId}`);
+            throw new Error(`Crunchyroll API Error: ${res.status}`);
+        }
+        const json = await res.json();
+        console.log(`[Sync Engine] [API Response] [Crunchyroll CMS Object] Fetch succeeded (HTTP ${res.status}) in ${elapsed}ms:`, json.data?.[0]);
+        return json.data[0];
+    } catch (e) {
+        console.error(`[Sync Engine] [API Failure] [Crunchyroll CMS Object] Fetch error for episodeId: ${episodeId} in ${Date.now() - startTime}ms:`, e);
+        throw e;
     }
-    const json = await res.json();
-    return json.data[0];
 }
 
 let autoSyncEnabledFlag = false;
