@@ -607,6 +607,8 @@ async function updateMALList(mal_id, eps, crStatus, score) {
     if (crStatus === 'rewatching') {
         malStatus = 'watching';
         isRewatching = true;
+    } else if (crStatus === 'watching') {
+        isRewatching = false;
     }
 
     const getStartTime = Date.now();
