@@ -6894,7 +6894,13 @@ async function startQueueWorker(options = {}) {
                  currentAbs = currentAbs - mem.offset;
                  if (currentAbs < 0) currentAbs = 0;
             }
-            const newEpisodeProgressCandidates = buildNewEpisodeProgressCandidates(mem, currentAbs, task.progress.currentAbs, crWatched);
+            const taskLocalWatchedForAlerts = getTaskLocalWatchedProgress(task, mem);
+            const newEpisodeProgressCandidates = buildNewEpisodeProgressCandidates(
+                mem,
+                taskLocalWatchedForAlerts ?? currentAbs,
+                task.progress.currentAbs,
+                crWatched
+            );
 
             const finaleLatest = getCrunchyrollLatestEpisode(baseSeriesId, mem)?.episodeNumber
                 ?? task.crLatestEpisode;
@@ -7175,10 +7181,16 @@ async function startQueueWorker(options = {}) {
         if (currentNewEpisodeAlertSource === 'crunchyroll' && previousEntry) {
             carryKnownBroadcastAlertState(animeData, previousEntry);
         }
-        const newEpisodeProgressCandidates = buildNewEpisodeProgressCandidates(animeData, currentAbs, task.progress.currentAbs, crWatched);
+        const taskLocalWatchedForAlerts = !isSpecialLikeTask ? getTaskLocalWatchedProgress(task, animeData) : null;
+        const newEpisodeProgressCandidates = buildNewEpisodeProgressCandidates(
+            animeData,
+            taskLocalWatchedForAlerts ?? currentAbs,
+            task.progress.currentAbs,
+            crWatched
+        );
         let normalizedTaskWatched = null;
         if (!isSpecialLikeTask) {
-            normalizedTaskWatched = getTaskLocalWatchedProgress(task, animeData);
+            normalizedTaskWatched = taskLocalWatchedForAlerts;
             if (normalizedTaskWatched !== null) {
                 finalWatched = normalizedTaskWatched;
             }
