@@ -541,7 +541,7 @@ const modalBroadcast = document.getElementById('modal-broadcast');
 const modalDelayMarquee = document.getElementById('modal-delay-marquee');
 const modalDelayMarqueeText = document.getElementById('modal-delay-marquee-text');
 const btnFixMatch = document.getElementById('btn-fix-match');
-const appContainer = document.querySelector('.app-container'); 
+const appContainer = document.querySelector('.app-container');
 const modalControlsRow = document.querySelector('#detail-modal .controls-header-row');
 const sequelStartPanel = document.getElementById('sequel-start-panel');
 const sequelStartTitle = sequelStartPanel?.querySelector('.sequel-start-title');
@@ -647,7 +647,7 @@ let searchMode = 'override';
 
 let firstPillShown = false;
 let isCheckmarkPhase = false;
-let currentActivePill = null; 
+let currentActivePill = null;
 let activeModalDetailsRequestId = 0;
 let modalStatRotationTimer = null;
 let modalStatRotationIndex = 0;
@@ -667,6 +667,7 @@ let seasonalGlowTimeout = null;
 let seasonalGridScrollLock = false;
 const SEASONAL_PLANNED_IDS_KEY = 'seasonal_planned_ids';
 let seasonalPlannedIds = new Set();
+let seasonalRemovedIds = new Set();
 let auditLogExpanded = false;
 const pillDebugState = new Map();
 let pillDebugLogTimer = null;
@@ -846,8 +847,8 @@ const statusRadios = Array.from(document.querySelectorAll('input[name="status-ra
 const statusLabels = document.querySelectorAll('.wheel-label');
 
 let isDialOpen = false;
-let initialStatus = ''; 
-let lastScrollTime = 0; 
+let initialStatus = '';
+let lastScrollTime = 0;
 let statusCommitTimer = null;
 let dialEdgeBumpTimer = null;
 
@@ -1146,10 +1147,10 @@ chrome.storage.local.get(['uiState', 'theme_pref', 'autoSyncEnabled', 'auto_comp
     // 2. Fetch Background State
     chrome.runtime.sendMessage({ action: "GET_BACKGROUND_STATE" }, (bg) => {
         if (!bg) return;
-        
+
         let ui = data.uiState || { screen: 'menu', lastActive: Date.now() };
         let timeDiff = Date.now() - ui.lastActive;
-        
+
         if (timeDiff > 10 * 60 * 1000 && !bg.isProcessing) {
             ui.screen = 'menu';
         }
@@ -1190,7 +1191,7 @@ function applyScreenState(screen, skipAnim = false) {
 
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.body.classList.toggle('seasonal-expanded', screen === 'seasonal');
-    
+
     if (screen === 'menu') {
         dashboardIsProcessing = false;
         screenMenu.classList.add('active');
@@ -1223,16 +1224,16 @@ function saveUIState(screenName) {
 function restoreDashboardState(session, isProcessing) {
     if (session.feed.length === 0) return;
     dashboardIsProcessing = Boolean(isProcessing);
-    
+
     syncStatusBox.style.display = 'none';
     processingUI.style.display = 'flex';
     firstPillShown = true;
-    
-    uiTotal.innerText = session.stats.total || 0; 
-    uiSuccess.innerText = session.stats.updated || 0; 
+
+    uiTotal.innerText = session.stats.total || 0;
+    uiSuccess.innerText = session.stats.updated || 0;
     uiFailed.innerText = session.stats.failed || 0;
     syncCounterClickState();
-    
+
     const processed = (session.stats.updated || 0) + (session.stats.skipped || 0) + (session.stats.failed || 0);
     const visualTotal = session.stats.feedTotal || session.stats.total || session.feed.length || 0;
     const visualProcessed = Math.max(processed, session.feed.length || 0);
@@ -1248,7 +1249,7 @@ function restoreDashboardState(session, isProcessing) {
         headerStatus.style.background = 'var(--success)';
         progressBar.style.width = '100%';
         progressBar.style.backgroundColor = 'var(--success)';
-        progressBar.style.backgroundImage = 'none'; 
+        progressBar.style.backgroundImage = 'none';
         document.querySelector('.progress-wrapper').classList.add('hidden');
     }
 }
@@ -1273,7 +1274,7 @@ function showToast(type, message) {
     const container = document.getElementById('toast-container');
     const toast = document.createElement('li');
     toast.className = `notification-item ${type}`;
-    
+
     // Select Icon based on type
     let iconSvg = '';
     if (type === 'success') {
@@ -1567,7 +1568,7 @@ syncModeRadios.forEach(radio => {
         const selectedMode = e.target.value;
         // Hide all save buttons initially
         radioSaveBtns.forEach(btn => btn.classList.remove('show'));
-        
+
         // If the newly selected mode isn't the saved one, show its specific save button
         if (selectedMode !== currentSavedMode) {
             const targetBtn = document.querySelector(`.radio-save-btn[data-target="${selectedMode}"]`);
@@ -1580,7 +1581,7 @@ radioSaveBtns.forEach(btn => {
     btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation(); // Prevents clicking the label text from double-firing
-        
+
         const targetMode = e.target.getAttribute('data-target');
         chrome.storage.local.set({ sync_mode: targetMode }, () => {
             currentSavedMode = targetMode;
@@ -1602,7 +1603,7 @@ btnOpenAccounts.addEventListener('click', () => {
 btnSettingsBack.addEventListener('click', () => {
     applyScreenState('menu');
     saveUIState('menu');
-    fetchAuthStates(); 
+    fetchAuthStates();
 });
 
 document.querySelectorAll('.vt-swatch').forEach((swatch) => {
@@ -2361,7 +2362,7 @@ function showDashboard() {
     dashboardIsProcessing = true;
     applyScreenState('dashboard');
     saveUIState('dashboard');
-    
+
     uiTotal.innerText = "0"; uiSuccess.innerText = "0"; uiFailed.innerText = "0";
     syncCounterClickState();
     setCompletedResultFilter(null);
@@ -2715,6 +2716,26 @@ function isSeasonalPlanned(mediaId) {
     return Boolean(key && seasonalPlannedIds.has(key));
 }
 
+function isMediaInSyncMemory(media, syncMemory) {
+    if (!syncMemory || typeof syncMemory !== 'object') return false;
+    const aniId = Number(media?.id);
+    const malId = Number(media?.idMal);
+
+    return Object.values(syncMemory).some((entry) => {
+        if (!entry) return false;
+        const entryAniId = Number(entry.anilist_id);
+        const entryMalId = Number(entry.mal_id);
+
+        const matchesAni = aniId && entryAniId && aniId === entryAniId;
+        const matchesMal = malId && entryMalId && malId === entryMalId;
+
+        if (matchesAni || matchesMal) {
+            return ['plan_to_watch', 'watching', 'completed', 'on_hold', 'dropped'].includes(entry.status);
+        }
+        return false;
+    });
+}
+
 function saveSeasonalPlannedIds() {
     chrome.storage.local.set({ [SEASONAL_PLANNED_IDS_KEY]: [...seasonalPlannedIds] });
 }
@@ -2751,9 +2772,9 @@ function openSeasonalFocusShell(media) {
     attachImageFallback(seasonalFocus.querySelector('.seasonal-focus-poster'), POSTER_PLACEHOLDER_LARGE);
 }
 
-function renderSeasonalFocus(media, scheduleAnime = null) {
+function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
     if (!seasonalFocus || !seasonalStage || !media) return;
-    const isPlanned = isSeasonalPlanned(media.id);
+    const isPlanned = (isSeasonalPlanned(media.id) || isMediaInSyncMemory(media, syncMemory)) && !seasonalRemovedIds.has(getSeasonalPlanKey(media.id));
     const title = media.title?.english || media.title?.romaji || 'Untitled';
     const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
     const studio = media.studios?.nodes?.[0]?.name || scheduleAnime?.studios?.[0]?.name || 'Studio TBA';
@@ -2888,8 +2909,40 @@ async function openSeasonalFocus(mediaId) {
     if (!media) return;
     selectedSeasonalId = Number(mediaId);
     openSeasonalFocusShell(media);
-    const scheduleAnime = await fetchAnimeScheduleSeasonalInfo(media);
-    if (selectedSeasonalId === Number(mediaId)) renderSeasonalFocus(media, scheduleAnime);
+    const [scheduleAnime, storage] = await Promise.all([
+        fetchAnimeScheduleSeasonalInfo(media),
+        new Promise((resolve) => chrome.storage.local.get(['syncMemory'], resolve))
+    ]);
+    const syncMemory = storage?.syncMemory || {};
+
+    if (selectedSeasonalId === Number(mediaId)) {
+        renderSeasonalFocus(media, scheduleAnime, syncMemory);
+
+        const isLocalPlanned = (isSeasonalPlanned(media.id) || isMediaInSyncMemory(media, syncMemory)) && !seasonalRemovedIds.has(getSeasonalPlanKey(media.id));
+        if (!isLocalPlanned) {
+            chrome.runtime.sendMessage({
+                action: 'check_live_watchlist_status',
+                anilist_id: media.id,
+                mal_id: media.idMal
+            }, (response) => {
+                if (response?.success && response.status && selectedSeasonalId === Number(mediaId)) {
+                    const key = getSeasonalPlanKey(media.id);
+                    if (key) {
+                        seasonalPlannedIds.add(key);
+                        saveSeasonalPlannedIds();
+                    }
+                    const slider = seasonalFocus.querySelector('.seasonal-plan-slider');
+                    if (slider && !slider.classList.contains('added')) {
+                        slider.classList.add('added');
+                        slider.dataset.label = 'Added on Planning to Watch';
+                        slider.setAttribute('aria-label', 'Slide back to delete from Watchlist');
+                        setSeasonalSliderX(slider, getSeasonalSliderMaxX(slider));
+                        setSeasonalSliderRestState(slider);
+                    }
+                }
+            });
+        }
+    }
 }
 
 function updateSeasonalCountdowns() {
@@ -3034,6 +3087,7 @@ function addSeasonalPlanToWatch(mediaId, malId, title, button) {
             const key = getSeasonalPlanKey(mediaId);
             if (key) {
                 seasonalPlannedIds.add(key);
+                seasonalRemovedIds.delete(key);
                 saveSeasonalPlannedIds();
             }
         }
@@ -3067,6 +3121,7 @@ function removeSeasonalPlanToWatch(mediaId, malId, title, button) {
             const key = getSeasonalPlanKey(mediaId);
             if (key) {
                 seasonalPlannedIds.delete(key);
+                seasonalRemovedIds.add(key);
                 saveSeasonalPlannedIds();
             }
         }
@@ -3235,14 +3290,14 @@ document.getElementById('btn-back').addEventListener('click', () => {
 });
 
 function openModal(pillData) {
-    setModalContainerOpen(true); 
+    setModalContainerOpen(true);
     stopModalStatRotation();
-    currentActivePill = pillData; 
+    currentActivePill = pillData;
     const modalDetailsRequestId = ++activeModalDetailsRequestId;
     const isSequelHint = Boolean(pillData.is_sequel_hint);
     const watchOrderType = pillData.watch_order_type || (isSequelHint ? 'main_next' : null);
     resetModalDescriptionScroll();
-    
+
     modalTitle.innerText = pillData.title;
     updateModalTitleTooltipState(pillData.title);
     modalCover.dataset.fallbackSrc = pillData.cover || POSTER_PLACEHOLDER_LARGE;
@@ -3260,7 +3315,7 @@ function openModal(pillData) {
         modalAniListLink.classList.toggle('disabled', !hasAniListId);
         modalAniListLink.setAttribute('aria-disabled', String(!hasAniListId));
     }
-    
+
     modalEpsInput.value = pillData.eps;
     if (String(pillData.eps).length > 2) {
         modalEpsInput.style.fontSize = '16px';
@@ -3270,7 +3325,7 @@ function openModal(pillData) {
         modalEpsTotal.style.fontSize = '18px';
     }
     modalEpsTotal.innerText = `/ ${pillData.total_eps || '?'}`;
-    btnSaveEps.style.display = 'none'; 
+    btnSaveEps.style.display = 'none';
     if (sequelStartPanel) {
         sequelStartPanel.style.display = isSequelHint ? 'flex' : 'none';
         if (isSequelHint) {
@@ -3297,7 +3352,7 @@ function openModal(pillData) {
     if (modalControlsRow) modalControlsRow.style.display = isSequelHint ? 'none' : 'flex';
     if (btnFixMatch) btnFixMatch.style.display = isSequelHint ? 'none' : 'block';
     if (modalDeleteEntryBtn) modalDeleteEntryBtn.style.display = isSequelHint ? 'none' : 'flex';
-    
+
     btnStatusToggle.innerText = statusTextMap[pillData.status] || 'Watching';
     const targetRadio = document.querySelector(`input[name="status-radio"][value="${pillData.status}"]`);
     if (targetRadio) targetRadio.checked = true;
@@ -3309,11 +3364,11 @@ function openModal(pillData) {
     if (modalPopLabel) modalPopLabel.innerText = 'Popularity';
     setModalBroadcastLabel('N/A');
     setModalDelayMessage(shouldShowDelayState(pillData) ? (pillData.anime_schedule_delay_text || '') : '');
-    
+
     chrome.runtime.sendMessage({ action: "fetch_mal_details", mal_id: pillData.mal_id, anilist_id: pillData.anilist_id, series_id: pillData.series_id, request_id: modalDetailsRequestId });
-    
+
     const ratingToggleBtn = document.querySelector('.menu-tooltip .toggle');
-    const ratingLabel = document.querySelector('.controls-header-row span.control-label'); 
+    const ratingLabel = document.querySelector('.controls-header-row span.control-label');
 
     if (!isSequelHint && pillData.status === 'completed' && (!pillData.userRating || pillData.userRating === '➕')) {
         ratingToggleBtn.classList.add('rating-glow-active');
@@ -3552,21 +3607,21 @@ function closeDetailModalFromUser(event) {
 modalCloseBtn.addEventListener('pointerdown', closeDetailModalFromUser);
 
 modalEpsInput.addEventListener('input', (e) => {
-    btnSaveEps.style.display = 'block'; 
+    btnSaveEps.style.display = 'block';
 
     if (e.target.value.length > 2) {
         e.target.style.fontSize = '16px';
-        modalEpsTotal.style.fontSize = '14px'; 
+        modalEpsTotal.style.fontSize = '14px';
     } else {
         e.target.style.fontSize = '24px';
-        modalEpsTotal.style.fontSize = '18px'; 
+        modalEpsTotal.style.fontSize = '18px';
     }
 });
 
 btnSaveEps.addEventListener('click', () => {
     if (!currentActivePill || currentActivePill.is_sequel_hint) return;
     const newEps = parseInt(modalEpsInput.value, 10);
-    
+
     if (newEps >= 0) {
         btnSaveEps.innerText = '...';
         chrome.runtime.sendMessage({
@@ -3642,7 +3697,7 @@ function openManualSearchModal(mode = 'override', seedTitle = '') {
 
 btnFixMatch.addEventListener('click', () => {
     if(currentActivePill && !currentActivePill.is_sequel_hint) {
-        setDetailModalOpen(false); 
+        setDetailModalOpen(false);
         openManualSearchModal('override', currentActivePill.title);
     }
 });
@@ -3692,14 +3747,14 @@ function triggerSearchWithLoader(actionName, payloadObj) {
         return;
     }
     resetManualAddPending();
-    overrideResults.style.display = 'none'; 
-    loaderContainer.style.display = 'flex'; 
-    
+    overrideResults.style.display = 'none';
+    loaderContainer.style.display = 'flex';
+
     searchCache = null;
     loaderTimePassed = false;
-    
+
     chrome.runtime.sendMessage(payloadObj);
-    
+
     setTimeout(() => {
         loaderTimePassed = true;
         renderCachedResults();
@@ -3708,21 +3763,21 @@ function triggerSearchWithLoader(actionName, payloadObj) {
 
 function renderCachedResults() {
     if (!loaderTimePassed || searchCache === null) return;
-    
+
     loaderContainer.style.display = 'none';
     overrideResults.style.display = 'flex';
-    
-    const safeResults = searchCache || []; 
+
+    const safeResults = searchCache || [];
     let html = '';
-    
+
     safeResults.forEach(res => {
         const year = res.startDate?.year || '?';
-        const format = res.format ? res.format.replace('_', ' ') : 'Unknown'; 
+        const format = res.format ? res.format.replace('_', ' ') : 'Unknown';
         const title = res.title.english || res.title.romaji;
         const cover = res.cover || POSTER_PLACEHOLDER_SMALL;
 
         // --- NEW: Extract the total episodes variable safely ---
-        const eps = res.episodes || '?'; 
+        const eps = res.episodes || '?';
 
         html += `
         <div class="result-item" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 8px; border-radius: 8px;" data-mal="${res.idMal}" data-al="${res.id}" data-cover="${cover}" data-eps="${eps}">
@@ -3735,20 +3790,20 @@ function renderCachedResults() {
                 <div style="color:var(--cr-orange); font-weight:800; margin-bottom:6px; white-space:normal; line-height:1.2;">${title}</div>
                 <div class="detail-row"><span>Format:</span> <strong>${format}</strong></div>
 
-                <div class="detail-row"><span>Episodes:</span> <strong>${eps}</strong></div> 
+                <div class="detail-row"><span>Episodes:</span> <strong>${eps}</strong></div>
 
                 <div class="detail-row"><span>MAL ID:</span> <strong>${res.idMal || 'N/A'}</strong></div>
                 <div class="detail-row"><span>AniList ID:</span> <strong>${res.id || 'N/A'}</strong></div>
             </div>
         </div>`;
     });
-    
+
     overrideResults.innerHTML = html || '<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:10px;">No results found.</div>';
     overrideResults.querySelectorAll('.result-cover').forEach((img) => attachImageFallback(img, POSTER_PLACEHOLDER_SMALL));
 }
 
 searchBtnTitle.addEventListener('click', (e) => {
-    e.preventDefault(); 
+    e.preventDefault();
     runTitleSearch();
 });
 
@@ -3905,7 +3960,7 @@ overrideResults.addEventListener('click', (e) => {
     if (currentActivePill) {
         // Store the selection temporarily
         pendingOverrideData = selectedData;
-        
+
         // Show confirmation dialog instead of submitting instantly
         if (overrideConfirmDialog) overrideConfirmDialog.style.display = 'flex';
     }
@@ -4125,7 +4180,7 @@ document.addEventListener('pointerdown', (e) => {
 document.getElementById('radial-toggle').addEventListener('change', (e) => {
     const ratingToggleBtn = document.querySelector('.menu-tooltip .toggle');
     const ratingLabel = document.querySelector('.controls-header-row span.control-label');
-    
+
     if (e.target.checked) {
         // Dial opened -> Pause animations
         ratingToggleBtn.classList.remove('rating-glow-active');
@@ -4147,7 +4202,7 @@ radialAnchors.forEach(anchor => {
         const selectedRating = e.target.innerText;
         radialToggleLabel.innerText = selectedRating;
         radialToggle.checked = false;
-        
+
         currentActivePill.userRating = selectedRating;
         const ratingToggleBtn = document.querySelector('.menu-tooltip .toggle');
         const ratingLabel = document.querySelector('.controls-header-row span.control-label');
@@ -4164,18 +4219,18 @@ radialAnchors.forEach(anchor => {
 });
 
 btnStatusToggle.addEventListener('click', (e) => {
-    e.stopPropagation(); 
+    e.stopPropagation();
     if (currentActivePill?.is_sequel_hint) return;
     if (isDialOpen) return;
     if (statusCommitTimer) {
         clearTimeout(statusCommitTimer);
         statusCommitTimer = null;
     }
-    
+
     initialStatus = currentActivePill ? currentActivePill.status : 'watching';
     const targetRadio = document.querySelector(`input[name="status-radio"][value="${initialStatus}"]`);
     if (targetRadio) targetRadio.checked = true;
-    
+
     btnStatusToggle.classList.add('morphing');
     dialWrapper.classList.add('active');
     isDialOpen = true;
@@ -4213,31 +4268,31 @@ function closeDial(saveSelection) {
     }
     dialWrapper.classList.remove('edge-up', 'edge-down');
     dialWrapper.classList.remove('active');
-    btnStatusToggle.classList.remove('morphing'); 
+    btnStatusToggle.classList.remove('morphing');
     isDialOpen = false;
-    
+
     if (saveSelection && currentActivePill && !currentActivePill.is_sequel_hint) {
         const selected = document.querySelector('input[name="status-radio"]:checked');
         if (selected && currentActivePill.status !== selected.value) {
             currentActivePill.status = selected.value;
             btnStatusToggle.innerText = statusTextMap[selected.value];
-            
+
             let newEps = currentActivePill.eps;
             if (selected.value === 'completed' && currentActivePill.total_eps && currentActivePill.total_eps !== '?') {
                 newEps = currentActivePill.total_eps;
                 currentActivePill.eps = newEps;
-                document.getElementById('modal-eps-input').value = newEps; 
+                document.getElementById('modal-eps-input').value = newEps;
             }
-            
+
             appendPill(currentActivePill);
-            
+
             chrome.runtime.sendMessage({
                 action: "update_status",
                 series_id: currentActivePill.series_id,
                 mal_id: currentActivePill.mal_id,
                 anilist_id: currentActivePill.anilist_id,
                 status: selected.value,
-                eps: newEps 
+                eps: newEps
             });
         }
     } else {
@@ -4256,20 +4311,20 @@ document.addEventListener('click', (e) => {
     if (radialToggle && radialToggle.checked && !radialContainer.contains(e.target)) {
         radialToggle.checked = false; // Close the dial
         radialToggle.dispatchEvent(new Event('change'));
-        e.preventDefault(); 
+        e.preventDefault();
         e.stopPropagation(); // Swallow the click so it doesn't trigger the status dial
-        return; 
+        return;
     }
 
     // 2. Existing status dial logic
     if (isDialOpen && !dialWrapper.contains(e.target) && !btnStatusToggle.contains(e.target)) {
-        closeDial(false); 
+        closeDial(false);
     }
 }, true); // The 'true' here is critical—it captures the click early!
 
 statusLabels.forEach(label => {
     label.addEventListener('click', (e) => {
-        e.preventDefault(); 
+        e.preventDefault();
         const targetId = label.getAttribute('for');
         const radio = document.getElementById(targetId);
         if (radio.checked) {
@@ -4282,36 +4337,36 @@ statusLabels.forEach(label => {
 });
 
 dialWrapper.addEventListener('wheel', (e) => {
-    e.preventDefault(); 
+    e.preventDefault();
     const now = Date.now();
-    if (now - lastScrollTime < 350) return; 
+    if (now - lastScrollTime < 350) return;
     lastScrollTime = now;
-    
+
     const currentIdx = statusRadios.findIndex(r => r.checked);
     let nextIdx = currentIdx;
-    
-    if (e.deltaY > 0) { nextIdx = Math.min(statusRadios.length - 1, currentIdx + 1); } 
+
+    if (e.deltaY > 0) { nextIdx = Math.min(statusRadios.length - 1, currentIdx + 1); }
     else if (e.deltaY < 0) { nextIdx = Math.max(0, currentIdx - 1); }
-    
+
     if (nextIdx !== currentIdx) { statusRadios[nextIdx].checked = true; }
     else if (e.deltaY > 0 || e.deltaY < 0) { triggerDialEdgeBump(e.deltaY > 0 ? 'up' : 'down'); }
 });
 
 document.addEventListener('keydown', (e) => {
     if (!isDialOpen) return;
-    
+
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         const currentIdx = statusRadios.findIndex(r => r.checked);
         let nextIdx = currentIdx;
-        
+
         if (e.key === 'ArrowUp') nextIdx = Math.min(statusRadios.length - 1, currentIdx + 1);
         if (e.key === 'ArrowDown') nextIdx = Math.max(0, currentIdx - 1);
-        
+
         if (nextIdx !== currentIdx) statusRadios[nextIdx].checked = true;
         else triggerDialEdgeBump(e.key === 'ArrowUp' ? 'up' : 'down');
     }
-    
+
 if (e.key === 'Enter') { e.preventDefault(); closeDial(true); }
     if (e.key === 'Escape') { e.preventDefault(); closeDial(false); }
 });
@@ -4817,15 +4872,15 @@ function appendPill(pillData, skipAnim = false) {
     }
     const previousGroup = existingPill?.closest('.pill-group') || null;
     const shouldSkipPillDrop = skipAnim || (screenDashboard.classList.contains('active') && !dashboardIsProcessing);
-    
+
     const pill = document.createElement('div');
     pill.className = 'anime-pill';
     pillDebugState.set(pillData.series_id, { ...pillData });
     if (pillData.manual_added) pill.classList.add('manual-pill');
     if (pillData.is_sequel_hint) pill.classList.add('sequel-pill');
     if (shouldSkipPillDrop) pill.classList.add('no-anim');
-    pill.id = `pill-${pillData.series_id}`; 
-    
+    pill.id = `pill-${pillData.series_id}`;
+
     const pillActuallyCompleted = isPillActuallyCompleted(pillData);
     let isNew = (!pillActuallyCompleted && !pillData.manual_added && pillData.has_new_ep) ? "true" : "false";
     let isCompleted = pillActuallyCompleted ? "true" : "false";
@@ -4837,7 +4892,7 @@ function appendPill(pillData, skipAnim = false) {
         if (pillData.anilist_id) pill.setAttribute('data-anilist-id', String(pillData.anilist_id));
         pill.setAttribute('data-hint-title', String(pillData.title || '').toLowerCase());
     }
-    
+
     if (pillData.isError) pill.style.borderColor = 'var(--danger)';
 
     const pillFormat = String(pillData.format || '').toUpperCase();
@@ -4849,7 +4904,7 @@ function appendPill(pillData, skipAnim = false) {
     let syncResult = pillData.isError ? 'failed' : (actionClass ? 'updated' : '');
     if (syncResult) pill.setAttribute('data-sync-result', syncResult);
     let newBadge = pillData.is_new ? `<span class="tag new">RECENTLY ADDED</span>` : '';
-    
+
     let newEpBadge = '';
     const finaleDecision = evaluateFinaleRibbon(pillData);
     const finaleRibbonText = finaleDecision.text;
@@ -4875,7 +4930,7 @@ function appendPill(pillData, skipAnim = false) {
             ${FORCE_SYNC_ICON}
         </button>
     ` : '';
-    
+
     if (!pillActuallyCompleted && shouldShowDelayState(pillData)) {
          newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #ff5e5e; border: 1px solid #ff5e5e; box-shadow: 0 4px 10px rgba(255, 94, 94, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${escapeHtml(getDelayBadgeText(pillData))}</span>`;
     } else if (!pillActuallyCompleted && pillData.has_new_ep) {
@@ -4899,7 +4954,7 @@ function appendPill(pillData, skipAnim = false) {
 
         return `<div class="pill-action-stack ${actionClass}">${badges.join('')}</div>`;
     })();
-    
+
    pill.innerHTML = `
         ${newEpBadge}
         ${finaleRibbon}
@@ -4921,9 +4976,9 @@ function appendPill(pillData, skipAnim = false) {
         </div>
         ${actionMarkup}
     `;
-    
-    pill.tabIndex = 0; 
-    
+
+    pill.tabIndex = 0;
+
     const forceSyncButton = pill.querySelector('.pill-force-sync');
     const dismissHintButton = pill.querySelector('.pill-dismiss-hint');
     attachImageFallback(pill.querySelector('.pill-cover'), POSTER_PLACEHOLDER_SMALL);
@@ -5002,11 +5057,11 @@ function appendPill(pillData, skipAnim = false) {
     pill.addEventListener('click', () => {
         setTimeout(() => {
             openModal(pillData);
-            
-            pill.blur(); 
-        }, 400); 
+
+            pill.blur();
+        }, 400);
     });
-    
+
     if (existingPill) {
         const pillContainer = ensurePillGroup(pillData);
         const currentContainer = existingPill.parentElement;
@@ -5023,7 +5078,7 @@ function appendPill(pillData, skipAnim = false) {
             appendPillInSeasonOrder(pillContainer, pill, pillData);
             cleanupEmptyPillGroup(previousGroup);
         }
-    } else { 
+    } else {
         const pillContainer = ensurePillGroup(pillData);
         appendPillInSeasonOrder(pillContainer, pill, pillData);
     }
@@ -5043,7 +5098,7 @@ function appendPill(pillData, skipAnim = false) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    
+
    if (msg.action === "SYNC_PHASE") {
         latestSyncPhase = String(msg.payload?.text || '').trim();
         if (latestSyncPhase && !isCheckmarkPhase && !firstPillShown) {
@@ -5057,8 +5112,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     if (msg.payload && msg.payload.stats && !msg.payload.stats.entryRefresh) {
         const s = msg.payload.stats;
-        uiTotal.innerText = s.total || 0; 
-        uiSuccess.innerText = s.updated !== undefined ? s.updated : 0; 
+        uiTotal.innerText = s.total || 0;
+        uiSuccess.innerText = s.updated !== undefined ? s.updated : 0;
         uiFailed.innerText = s.failed || 0;
         syncCounterClickState();
         updateSyncProgress(s);
@@ -5098,14 +5153,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const isModalStillOpen = detailModal.classList.contains('active') && detailModal.getAttribute('aria-hidden') === 'false';
         if (isModalStillOpen && requestIdMatches && currentActivePill && (currentActivePill.mal_id == payloadData.mal_id || currentActivePill.anilist_id == payloadData.anilist_id)) {
             const details = payloadData.details;
-            
+
             modalScore.innerText = details.score && details.score !== 'N/A' ? details.score : 'N/A';
             startModalStatRotation(details);
             if (details.userRating && (!currentActivePill.userRating || currentActivePill.userRating === '➕')) {
                 currentActivePill.userRating = details.userRating;
                 const toggleLabel = document.getElementById('radial-toggle-label');
                 if (toggleLabel) toggleLabel.innerText = details.userRating;
-                
+
                 // Immediately turn off the pulsating animation since a rating exists
                 const ratingToggleBtn = document.querySelector('.menu-tooltip .toggle');
                 const ratingLabel = document.querySelector('.controls-header-row span.control-label');
@@ -5142,7 +5197,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             currentActivePill.anime_schedule_delay_text = details.delay_text || null;
             currentActivePill.anime_schedule_delay_kind = details.delay_kind || null;
             currentActivePill.is_delayed = Boolean(details.is_delayed);
-            
+
             document.getElementById('modal-loader').style.display = 'none';
             document.getElementById('modal-details-content').style.opacity = '1';
         }
@@ -5155,28 +5210,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     if (msg.action === "SYNC_COMPLETE") {
         dashboardIsProcessing = false;
-        transitionToFeed(); 
+        transitionToFeed();
         headerStatus.innerText = 'COMPLETE';
         headerStatus.style.background = 'var(--success)';
-        
+
         progressBar.style.width = '100%';
         progressBar.style.backgroundColor = 'var(--success)';
-        progressBar.style.backgroundImage = 'none'; 
-        
+        progressBar.style.backgroundImage = 'none';
+
         const doneDiv = document.createElement('div');
         doneDiv.id = 'sync-complete-msg';
         doneDiv.style.textAlign = 'center'; doneDiv.style.color = 'var(--success)'; doneDiv.style.fontWeight = 'bold'; doneDiv.style.padding = '10px';
-        
+
         const s = msg.payload.stats;
-        if (s.updated === 0 && s.failed === 0 && s.skipped > 0) { doneDiv.innerText = "All items already synced!"; } 
+        if (s.updated === 0 && s.failed === 0 && s.skipped > 0) { doneDiv.innerText = "All items already synced!"; }
         else { doneDiv.innerText = "All items processed successfully!"; }
-        
+
         syncFeed.appendChild(doneDiv);
 
         setTimeout(() => {
             const progressWrapper = document.querySelector('.progress-wrapper');
             if (progressWrapper) progressWrapper.classList.add('hidden');
-            
+
             const doneMsg = document.getElementById('sync-complete-msg');
             if (doneMsg) {
                 doneMsg.style.transition = 'opacity 0.4s ease, max-height 0.4s ease, padding 0.4s ease, margin 0.4s ease';
@@ -5189,17 +5244,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             if (document.querySelector('#sync-feed .anime-pill')) {
                 maybeStartQuickStartTour('dashboard', 450);
             }
-        }, 3000); 
+        }, 3000);
     }
 });
 
 async function executeSync(targetName) {
     document.querySelector('.progress-wrapper').classList.remove('hidden');
     document.getElementById('sync-progress-bar').style.width = '0%';
-    firstPillShown = false; 
-    isCheckmarkPhase = true; 
+    firstPillShown = false;
+    isCheckmarkPhase = true;
     latestSyncPhase = 'Connecting to Crunchyroll...';
-    
+
     showDashboard();
     syncText.innerText = latestSyncPhase;
 
@@ -5212,39 +5267,39 @@ async function executeSync(targetName) {
 
     chrome.runtime.sendMessage({ action: "start_sync", target: targetName }, async (response) => {
         if (response && response.success) {
-            syncLoader.style.display = 'none'; 
+            syncLoader.style.display = 'none';
             syncIcon.style.display = 'block';
-            
+
             syncIcon.innerHTML = `
                 <video id="success-tick-vid" width="110" height="110" autoplay muted playsinline disablePictureInPicture style="pointer-events: none; outline: none;">
                     <source src="Checkmark.webm" type="video/webm">
                 </video>
             `;
-            
+
             const vid = document.getElementById('success-tick-vid');
             if (vid) {
-                vid.loop = false; 
+                vid.loop = false;
                 let maxTime = 0;
-                
+
                 vid.addEventListener('timeupdate', function() {
                     if (this.currentTime >= 0.95) this.pause();
-                    else if (this.currentTime < maxTime && maxTime > 0.5) { this.pause(); this.currentTime = maxTime; } 
+                    else if (this.currentTime < maxTime && maxTime > 0.5) { this.pause(); this.currentTime = maxTime; }
                     else maxTime = Math.max(maxTime, this.currentTime);
                 });
             }
-            
+
             const count = (response && response.count) ? response.count : 0;
             syncText.innerText = `Payload secured! Found ${count} items.`;
-            
+
             await new Promise(r => setTimeout(r, 3000));
-            isCheckmarkPhase = false; 
-            
+            isCheckmarkPhase = false;
+
             if (syncFeed.children.length > 0) {
                 transitionToFeed();
                 syncFeed.scrollTop = 0;
             } else if (!firstPillShown) {
                 syncIcon.style.display = 'none';
-                syncIcon.innerHTML = ''; 
+                syncIcon.innerHTML = '';
                 syncLoader.style.display = 'block';
                 processingUI.style.display = 'none';
                 syncStatusBox.style.display = 'flex';
@@ -5481,7 +5536,7 @@ const liveContainer = document.getElementById('live-tracking-container');
 const livePill = document.getElementById('live-tracking-pill');
 const liveCover = document.getElementById('live-cover');
 const liveTitle = document.getElementById('live-title');
-const liveEpTitle = document.getElementById('live-ep-title'); 
+const liveEpTitle = document.getElementById('live-ep-title');
 const liveProgressFill = document.getElementById('live-progress-fill');
 const liveTimeText = document.getElementById('live-time-text');
 const liveScanningStatus = document.getElementById('live-scanning-status');
@@ -5506,42 +5561,42 @@ function toggleLiveUI(isActive, skipAnimation = false) {
     if (isActive) {
         btnGroup.classList.add('hidden');
         liveContainer.classList.add('active');
-        liveScanningStatus.style.display = 'flex'; 
-        liveActiveHeader.style.display = 'none'; 
+        liveScanningStatus.style.display = 'flex';
+        liveActiveHeader.style.display = 'none';
     } else {
         btnGroup.classList.remove('hidden');
         liveContainer.classList.remove('active');
-        livePill.style.display = 'none'; 
-        setModalContainerOpen(false); 
+        livePill.style.display = 'none';
+        setModalContainerOpen(false);
     }
 
     if (skipAnimation) {
-        void document.body.offsetHeight; 
-        setTimeout(() => { if (tempStyle) tempStyle.remove(); }, 50); 
+        void document.body.offsetHeight;
+        setTimeout(() => { if (tempStyle) tempStyle.remove(); }, 50);
     }
 }
 
 autoSyncToggle.addEventListener('change', (e) => {
     const isEnabled = e.target.checked;
     chrome.runtime.sendMessage({ action: "SET_AUTO_SYNC", enabled: isEnabled });
-    toggleLiveUI(isEnabled, false); 
+    toggleLiveUI(isEnabled, false);
 });
 
 livePill.addEventListener('click', () => { if (currentActivePill) openModal(currentActivePill); });
 
 function updateLivePill(anime, currentEp, currentTime, duration, percentage, hasUpdatedMal) {
-    currentActivePill = anime; 
-    
-    liveScanningStatus.style.display = 'none'; 
+    currentActivePill = anime;
+
+    liveScanningStatus.style.display = 'none';
     liveActiveHeader.style.display = 'flex';
     livePill.style.display = 'flex';
-    
+
     liveCover.dataset.fallbackSrc = anime.coverLg || POSTER_PLACEHOLDER_SMALL;
     liveCover.src = anime.cover || anime.coverLg || POSTER_PLACEHOLDER_SMALL;
     attachImageFallback(liveCover, POSTER_PLACEHOLDER_SMALL);
     liveTitle.innerText = anime.title || 'Unknown Anime';
     document.getElementById('live-ep-counter').innerText = `${currentEp} / ${anime.total_eps || '?'}`;
-    
+
     const tagsContainer = document.getElementById('live-tags-container');
     const existingBadge = livePill.querySelector('.floating-badge');
     if (existingBadge) existingBadge.remove();
@@ -5555,7 +5610,7 @@ function updateLivePill(anime, currentEp, currentTime, duration, percentage, has
     let isAiring = anime.status === "RELEASING" || anime.airing;
     let airingTag = isAiring ? `<span class="tag airing" style="padding: 2px 5px;">AIRING</span>` : '';
     let statusTag = '';
-    
+
     if (hasUpdatedMal) {
         statusTag = `<span class="tag completed" style="padding: 2px 5px;">SYNCED</span>`;
         liveProgressFill.classList.add('synced');
@@ -5579,7 +5634,7 @@ function updateLivePill(anime, currentEp, currentTime, duration, percentage, has
 chrome.runtime.onMessage.addListener((msg) => {
     if (msg.action === "LIVE_TRACKING_STOPPED") {
         livePill.style.display = 'none';
-        liveActiveHeader.style.display = 'none'; 
+        liveActiveHeader.style.display = 'none';
         liveScanningStatus.style.display = 'flex';
     }
     if (msg.action === "LIVE_TRACKING_TICK" && autoSyncToggle.checked) {

@@ -2,7 +2,7 @@ importScripts("Fuse.js");
 // ==========================================
 // 1. MYANIMELIST OAUTH2 (PKCE) & UPDATER
 // ==========================================
-const MAL_CLIENT_ID = "8f2ade3dcbf1d29fc3bd0e14c76a1190"; 
+const MAL_CLIENT_ID = "8f2ade3dcbf1d29fc3bd0e14c76a1190";
 const SUPABASE_URL = "https://yrmjmyvfxcecbnzmxhlo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_7pd-ZrrHOsNZFnRh0tClGg_G-Cm5Yrz";
 const CLOUD_SYNCED_KEYS = [
@@ -536,7 +536,7 @@ function generateCodeVerifier() {
 
 async function authenticateMAL() {
     const verifier = generateCodeVerifier();
-    const redirectUri = chrome.identity.getRedirectURL(); 
+    const redirectUri = chrome.identity.getRedirectURL();
 
     const authUrl = new URL('https://myanimelist.net/v1/oauth2/authorize');
     authUrl.searchParams.append('response_type', 'code');
@@ -569,7 +569,7 @@ async function authenticateMAL() {
         if (!tokenRes.ok) throw new Error("Failed to trade code for token.");
 
         const tokenData = await tokenRes.json();
-        
+
         if (tokenData.access_token) {
             await chrome.storage.local.set({
                 mal_access_token: tokenData.access_token,
@@ -644,7 +644,7 @@ async function updateMALList(mal_id, eps, crStatus, score) {
                     isRewatching = false;
                     numTimesRewatched = currentRewatchCount + 1;
                 }
-                
+
                 if (!crStatus) malStatus = currentMalStatus;
             }
         } else {
@@ -656,7 +656,7 @@ async function updateMALList(mal_id, eps, crStatus, score) {
     }
 
     const params = new URLSearchParams();
-    
+
     if (eps !== null && eps !== undefined) params.append('num_watched_episodes', eps);
     if (score !== null && score !== undefined) params.append('score', score);
     if (malStatus) params.append('status', malStatus);
@@ -712,7 +712,7 @@ let alReset = 0;
 
 async function executeAniListQuery(query, variables) {
     let now = Math.floor(Date.now() / 1000);
-    
+
     if (now < alReset && alRemaining <= 0) {
         let waitSecs = alReset - now;
         console.log(`[Rate Limit] Queueing request. Waiting ${waitSecs}s...`);
@@ -731,9 +731,9 @@ async function executeAniListQuery(query, variables) {
     } catch (networkError) {
         const elapsed = Date.now() - startTime;
         console.error(`[Sync Engine] [API Failure] [AniList] Network error after ${elapsed}ms:`, networkError);
-        broadcastToPopup("GLOBAL_TOAST", { 
-            type: 'error', 
-            message: 'Network Error: Lost connection to AniList tracking servers.' 
+        broadcastToPopup("GLOBAL_TOAST", {
+            type: 'error',
+            message: 'Network Error: Lost connection to AniList tracking servers.'
         });
         throw networkError;
     }
@@ -748,10 +748,10 @@ async function executeAniListQuery(query, variables) {
 
     if (res.status === 429) {
         let waitTime = retryAfter ? parseInt(retryAfter) : (alReset - Math.floor(Date.now()/1000));
-        if (waitTime < 1) waitTime = 30; 
+        if (waitTime < 1) waitTime = 30;
         console.log(`[Sync Engine] [API Response] [AniList] [429 Rate Limit] Hit. Latency: ${elapsed}ms. Retrying in ${waitTime}s...`);
         await sleep((waitTime * 1000) + 1000);
-        return await executeAniListQuery(query, variables); 
+        return await executeAniListQuery(query, variables);
     }
 
     if (!res.ok) {
@@ -770,7 +770,7 @@ async function authenticateAniList() {
         const responseUrl = await chrome.identity.launchWebAuthFlow({ url: authUrl, interactive: true });
         const hashMatch = responseUrl.match(/access_token=([^&]*)/);
         if (!hashMatch || !hashMatch[1]) throw new Error("User denied authorization.");
-        
+
         const token = hashMatch[1];
         await chrome.storage.local.set({ anilist_access_token: token });
 
@@ -778,14 +778,14 @@ async function authenticateAniList() {
         const query = `query { Viewer { name } }`;
         let res = await fetch('https://graphql.anilist.co', {
             method: 'POST',
-            headers: { 
-                'Authorization': `Bearer ${token}`, 
-                'Content-Type': 'application/json', 
-                'Accept': 'application/json' 
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
             },
             body: JSON.stringify({ query })
         });
-        
+
         if (res.ok) {
             let userData = await res.json();
             if (userData.data?.Viewer?.name) {
@@ -793,7 +793,7 @@ async function authenticateAniList() {
                 return { success: true, username: userData.data.Viewer.name };
             }
         }
-        
+
         return { success: true, username: "Linked" };
     } catch (error) {
         console.error("AniList Auth Error:", error);
@@ -808,11 +808,11 @@ async function updateAniList(anilist_id, eps, crStatus, score) {
 
     const statusMap = { 'watching': 'CURRENT', 'completed': 'COMPLETED', 'on_hold': 'PAUSED', 'dropped': 'DROPPED', 'plan_to_watch': 'PLANNING', 'rewatching': 'REPEATING' };
     const query = `mutation ($mediaId: Int, $progress: Int, $status: MediaListStatus, $scoreRaw: Int) { SaveMediaListEntry (mediaId: $mediaId, progress: $progress, status: $status, scoreRaw: $scoreRaw) { id } }`;
-    
+
     const variables = { mediaId: anilist_id };
     if (eps !== null && eps !== undefined) variables.progress = eps;
     if (crStatus && statusMap[crStatus]) variables.status = statusMap[crStatus];
-    if (score !== null && score !== undefined) variables.scoreRaw = parseInt(score) * 10; 
+    if (score !== null && score !== undefined) variables.scoreRaw = parseInt(score) * 10;
 
     console.log(`[Sync Engine] [API Request] [AniList] Sending list update for anilist_id: ${anilist_id}. Variables:`, variables);
     const startTime = Date.now();
@@ -851,7 +851,7 @@ async function updateAniList(anilist_id, eps, crStatus, score) {
 // ==========================================
 async function deleteFromServices(mal_id, anilist_id) {
     const prefs = await chrome.storage.local.get(['sync_mode']);
-    const mode = prefs.sync_mode || 'mal'; 
+    const mode = prefs.sync_mode || 'mal';
 
     let errors = [];
 
@@ -876,16 +876,16 @@ async function deleteFromServices(mal_id, anilist_id) {
                 // AniList requires the ListEntry ID to delete, not the Media ID. We must query it first.
                 const findQuery = `query { MediaList(mediaId: ${anilist_id}, userName: "${data.anilist_username}") { id } }`;
                 const entryRes = await executeAniListQuery(findQuery, {});
-                
+
                 if (entryRes.data && entryRes.data.MediaList && entryRes.data.MediaList.id) {
                     const listEntryId = entryRes.data.MediaList.id;
                     const deleteQuery = `mutation { DeleteMediaListEntry(id: ${listEntryId}) { deleted } }`;
-                    
+
                     await fetch('https://graphql.anilist.co', {
                         method: 'POST',
-                        headers: { 
-                            'Authorization': `Bearer ${data.anilist_access_token}`, 
-                            'Content-Type': 'application/json' 
+                        headers: {
+                            'Authorization': `Bearer ${data.anilist_access_token}`,
+                            'Content-Type': 'application/json'
                         },
                         body: JSON.stringify({ query: deleteQuery })
                     });
@@ -893,7 +893,7 @@ async function deleteFromServices(mal_id, anilist_id) {
             }
         } catch (e) { errors.push("AniList Delete Failed"); }
     }
-    
+
     if (errors.length > 0) throw new Error(errors.join(" | "));
 }
 async function pushSyncUpdate(anilist_id, mal_id, eps, status, score) {
@@ -909,16 +909,16 @@ async function pushSyncUpdate(anilist_id, mal_id, eps, status, score) {
 
     // Immediate global check to see if the browser state is flagged as offline
     if (!navigator.onLine) {
-        broadcastToPopup("GLOBAL_TOAST", { 
-            type: 'error', 
-            message: 'Sync Interrupted: Internet connection lost!' 
+        broadcastToPopup("GLOBAL_TOAST", {
+            type: 'error',
+            message: 'Sync Interrupted: Internet connection lost!'
         });
         throw new Error("No internet connection available");
     }
 
     const prefs = await chrome.storage.local.get(['sync_mode', 'mal_access_token', 'anilist_access_token']);
-    const mode = prefs.sync_mode || 'mal'; 
-    
+    const mode = prefs.sync_mode || 'mal';
+
     let results = [];
     let errors = [];
 
@@ -930,8 +930,8 @@ async function pushSyncUpdate(anilist_id, mal_id, eps, status, score) {
             } else {
                 try {
                     results.push(await updateMALList(mal_id, eps, status, score));
-                } catch (e) { 
-                    errors.push("MAL Failed: " + e.message); 
+                } catch (e) {
+                    errors.push("MAL Failed: " + e.message);
                     if (isSyncAuthError(e)) {
                         showAuthWarning(e.service, e.reason);
                     }
@@ -954,8 +954,8 @@ async function pushSyncUpdate(anilist_id, mal_id, eps, status, score) {
             } else {
                 try {
                     results.push(await updateAniList(anilist_id, eps, status, score));
-                } catch (e) { 
-                    errors.push("AniList Failed: " + e.message); 
+                } catch (e) {
+                    errors.push("AniList Failed: " + e.message);
                     if (isSyncAuthError(e)) {
                         showAuthWarning(e.service, e.reason);
                     }
@@ -980,7 +980,7 @@ async function getActiveCrunchyrollProfileId() {
     try {
         let token = await getValidCrToken();
         const url = `https://www.crunchyroll.com/accounts/v1/me/multiprofile`;
-        
+
         let res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
 
         // Handle expired token scenario
@@ -991,38 +991,38 @@ async function getActiveCrunchyrollProfileId() {
         }
 
         if (!res.ok) {
-            broadcastToPopup("GLOBAL_TOAST", { 
-                type: 'warning', 
-                message: 'Not logged into Crunchyroll. Please log in first!' 
+            broadcastToPopup("GLOBAL_TOAST", {
+                type: 'warning',
+                message: 'Not logged into Crunchyroll. Please log in first!'
             });
             return null;
         }
 
         const json = await res.json();
-        
+
         // Find the profile the user is currently using
         const activeProfile = json.profiles?.find(p => p.is_selected) || json.profiles?.find(p => p.is_primary);
 
         if (!activeProfile || !activeProfile.profile_id) {
-            broadcastToPopup("GLOBAL_TOAST", { 
-                type: 'error', 
-                message: 'Could not detect an active Crunchyroll profile.' 
+            broadcastToPopup("GLOBAL_TOAST", {
+                type: 'error',
+                message: 'Could not detect an active Crunchyroll profile.'
             });
             return null;
         }
 
         // Extract strictly what is needed
         const profileId = activeProfile.profile_id;
-        
+
         return profileId;
-        // The raw 'json' and 'activeProfile' variables (which contain the username) 
+        // The raw 'json' and 'activeProfile' variables (which contain the username)
         // fall out of scope here and are immediately swept by the garbage collector.
-        
+
     } catch (error) {
         console.error("Profile Fetch Error:", error);
-        broadcastToPopup("GLOBAL_TOAST", { 
-            type: 'error', 
-            message: 'Network Error: Unable to fetch Crunchyroll profile data.' 
+        broadcastToPopup("GLOBAL_TOAST", {
+            type: 'error',
+            message: 'Network Error: Unable to fetch Crunchyroll profile data.'
         });
         return null;
     }
@@ -1061,15 +1061,15 @@ async function fetchTokenFromActiveOrGhost() {
             if (tabs && tabs.length > 0) {
                 setTimeout(() => {
                     if (!tokenFound) spawnGhostTab();
-                }, 1500); 
+                }, 1500);
             } else {
                 spawnGhostTab();
             }
         });
 
         function spawnGhostTab() {
-            chrome.tabs.create({ url: "https://www.crunchyroll.com/videos/anime", active: false }, (tab) => { 
-                ghostTabId = tab.id; 
+            chrome.tabs.create({ url: "https://www.crunchyroll.com/videos/anime", active: false }, (tab) => {
+                ghostTabId = tab.id;
             });
 
             // Fallback timeout in case token is never found
@@ -1145,9 +1145,9 @@ async function fetchCrunchyrollWatchlist(accountId) {
 
         // Intercept an explicit authentication lockout
         if (response.status === 401 || response.status === 403) {
-            broadcastToPopup("GLOBAL_TOAST", { 
-                type: 'warning', 
-                message: 'Crunchyroll credentials expired. Please make sure you are logged into Crunchyroll!' 
+            broadcastToPopup("GLOBAL_TOAST", {
+                type: 'warning',
+                message: 'Crunchyroll credentials expired. Please make sure you are logged into Crunchyroll!'
             });
         }
 
@@ -1156,11 +1156,11 @@ async function fetchCrunchyrollWatchlist(accountId) {
         return responseData.data || [];
     } catch (error) {
         console.error("Watchlist Fetch Error:", error);
-        
+
         // This fires when the fetch breaks entirely due to no internet connection
-        broadcastToPopup("GLOBAL_TOAST", { 
-            type: 'error', 
-            message: 'Network Error: Unable to reach Crunchyroll. Please check your internet connection!' 
+        broadcastToPopup("GLOBAL_TOAST", {
+            type: 'error',
+            message: 'Network Error: Unable to reach Crunchyroll. Please check your internet connection!'
         });
         return [];
     }
@@ -3566,7 +3566,7 @@ async function fetchCRSeasonMeta(seriesId, seasonId) {
     try {
         const url = `https://www.crunchyroll.com/content/v2/cms/series/${seriesId}/seasons?locale=en-US`;
         let res = await fetch(url, { headers: { "authorization": `Bearer ${token}` } });
-        
+
         if (res.status === 401 || res.status === 403) {
             console.warn(`[Sync Engine] [API Response] [Crunchyroll CMS] Auth expired (HTTP ${res.status}). Refreshing token...`);
             await chrome.storage.local.remove("cr_token");
@@ -3582,7 +3582,7 @@ async function fetchCRSeasonMeta(seriesId, seasonId) {
 
         let json = await res.json();
         console.log(`[Sync Engine] [API Response] [Crunchyroll CMS] Fetch succeeded (HTTP ${res.status}) in ${elapsed}ms. Found ${json.data ? json.data.length : 0} seasons.`);
-        
+
         let targetTotal = null;
         let accumulatedOffset = 0;
         let foundCurrentSeason = false;
@@ -3592,7 +3592,7 @@ async function fetchCRSeasonMeta(seriesId, seasonId) {
                 targetTotal = season.number_of_episodes;
                 foundCurrentSeason = true;
             }
-            
+
             if (!foundCurrentSeason) {
                 accumulatedOffset += (season.number_of_episodes || 0);
             }
@@ -3602,7 +3602,7 @@ async function fetchCRSeasonMeta(seriesId, seasonId) {
                 calculated_offset: accumulatedOffset
             };
         }
-        
+
         const finalMeta = crSeriesMetaCache[cacheKey] || null;
         console.log(`[Sync Engine] [Crunchyroll CMS] Resolved metadata for cacheKey: ${cacheKey}:`, finalMeta);
         return finalMeta;
@@ -3621,7 +3621,7 @@ function sanitizeTitle(title) {
     if (!title) return "";
     let cleaned = title;
     const junk = [
-        /\(?[a-zA-Z]*\s*Dub\)?/gi, /\[?[a-zA-Z]*\s*Dub\]?/gi, 
+        /\(?[a-zA-Z]*\s*Dub\)?/gi, /\[?[a-zA-Z]*\s*Dub\]?/gi,
         /\(?[a-zA-Z]*\s*Sub\)?/gi, /\[?[a-zA-Z]*\s*Sub\]?/gi,
         /\([a-zA-Z]*\s*Voiceovers\)/gi, /\(Russian\)/gi, /\(French\)/gi,
         /\(German\)/gi, /\(Spanish\)/gi, /\(Portuguese\)/gi, /\(Italian\)/gi,
@@ -3697,7 +3697,7 @@ function generateSearchQueries(seriesTitle, seasonTitle, seasonNum) {
     let queries = [];
     const base = sanitizeTitle(seriesTitle);
     let sTitleClean = sanitizeTitle(seasonTitle);
-    
+
     const lowerSeasonTitle = sTitleClean.toLowerCase();
     const isOva = lowerSeasonTitle.includes("ova") || lowerSeasonTitle.includes("oad");
     const isFragmented = lowerSeasonTitle.includes("part") || lowerSeasonTitle.includes("cour") || lowerSeasonTitle.includes("arc");
@@ -3708,14 +3708,14 @@ function generateSearchQueries(seriesTitle, seasonTitle, seasonNum) {
 
     if (isOva) {
         queries.push(`${base} OVA`);
-        queries.push(`${base} OAD`); 
+        queries.push(`${base} OAD`);
     } else {
         const subtitleFragments = buildSeasonSubtitleFragments(base, sTitleClean);
         queries.push(...subtitleFragments.filter(fragment => isMeaningfulStandaloneSeasonFragment(fragment, base)));
 
         if (realSeasonNum > 1 && !isFragmented) {
             queries.push(`${base} Season ${realSeasonNum}`);
-            queries.push(`${base} ${realSeasonNum}`); 
+            queries.push(`${base} ${realSeasonNum}`);
         }
 
         if (subtitleFragments.length > 0) {
@@ -3728,7 +3728,7 @@ function generateSearchQueries(seriesTitle, seasonTitle, seasonNum) {
             }
         }
     }
-    
+
     queries.push(base);
     return [...new Set(queries.map(q => q.replace(/\s+/g, ' ').trim()).filter(q => q.length > 0 && q.toLowerCase() !== "season"))];
 }
@@ -3750,17 +3750,17 @@ function extractWatchProgress(item, meta) {
     const relSource = meta?.episode_number ?? meta?.episode ?? absEps;
     let relEps = parseInt(relSource, 10);
     if (isNaN(relEps)) relEps = absEps;
-    
+
     const playhead = item.playhead || 0;
     const isNew = item.new || false;
     const fullyWatched = item.fully_watched || false;
     const neverWatched = item.never_watched || false;
-    const durationSec = meta.duration_ms ? Math.floor(meta.duration_ms / 1000) : 0; 
-    
+    const durationSec = meta.duration_ms ? Math.floor(meta.duration_ms / 1000) : 0;
+
     let isCompleted = fullyWatched || (durationSec > 0 && playhead > (durationSec * 0.8));
     let watchedAbs = isCompleted ? absEps : Math.max(0, absEps - 1);
     let watchedRel = isCompleted ? relEps : Math.max(0, relEps - 1);
-    
+
     let status = 'watching';
     if (playhead === 0 && isNew) {
         watchedAbs = Math.max(0, absEps - 1);
@@ -3778,7 +3778,7 @@ function extractWatchProgress(item, meta) {
             watchedRel = 0;
             status = 'plan_to_watch';
         }
-    } 
+    }
 
     let activeAbs = (playhead > 0 || isCompleted) ? absEps : Math.max(0, absEps - 1);
     let activeRel = (playhead > 0 || isCompleted) ? relEps : Math.max(0, relEps - 1);
@@ -4017,15 +4017,15 @@ function executeSmartSort(candidates, targetYear, progress, sq = "", baseSq = ""
             let crImpliesFullSeason = (targetCrTotalEps > 3);
             let aIsShortOva = (a.format === "OVA" || a.format === "MOVIE" || a.format === "SPECIAL") && (a.episodes <= 3);
             let bIsShortOva = (b.format === "OVA" || b.format === "MOVIE" || b.format === "SPECIAL") && (b.episodes <= 3);
-            
-            if (crImpliesFullSeason && aIsShortOva !== bIsShortOva) return aIsShortOva - bIsShortOva; 
+
+            if (crImpliesFullSeason && aIsShortOva !== bIsShortOva) return aIsShortOva - bIsShortOva;
         }
 
         // 0.8 STRICT ANTI-SEQUEL PENALTY
         if (seasonNum === 1) {
             let aIsSequel = (isLikelySequelMarkerTitle(aTitleEn) || isLikelySequelMarkerTitle(aTitleRo)) ? 1 : 0;
             let bIsSequel = (isLikelySequelMarkerTitle(bTitleEn) || isLikelySequelMarkerTitle(bTitleRo)) ? 1 : 0;
-            if (aIsSequel !== bIsSequel) return aIsSequel - bIsSequel; 
+            if (aIsSequel !== bIsSequel) return aIsSequel - bIsSequel;
 
             const normalizedBase = normalizeTitleForComparison(baseSq);
             if (normalizedBase) {
@@ -4048,12 +4048,12 @@ function executeSmartSort(candidates, targetYear, progress, sq = "", baseSq = ""
         // 2. VALID EPISODE COUNT
         let aValid = (aEps >= wRel || aEps >= wAbs) ? 0 : 1;
         let bValid = (bEps >= wRel || bEps >= wAbs) ? 0 : 1;
-        if (aValid !== bValid) return aValid - bValid; 
+        if (aValid !== bValid) return aValid - bValid;
 
         // 3. FORMAT
         let aIsMovieOva = (a.format === "MOVIE" || a.format === "OVA" || a.format === "SPECIAL") ? 1 : 0;
         let bIsMovieOva = (b.format === "MOVIE" || b.format === "OVA" || b.format === "SPECIAL") ? 1 : 0;
-        
+
         if (wAbs > 3 || wRel > 3) {
             if (aIsMovieOva !== bIsMovieOva) return aIsMovieOva - bIsMovieOva;
         }
@@ -4075,7 +4075,7 @@ function executeSmartSort(candidates, targetYear, progress, sq = "", baseSq = ""
 async function fetchFromAnilist(searchTerm, targetYear, progress, returnTop10 = false, baseTitle = "", sTitleClean = "", crTotalEps = null) {
     const limit = returnTop10 ? 15 : 15;
     const query = `query ($search: String) { Page(page: 1, perPage: ${limit}) { media(search: $search, type: ANIME) { id idMal format startDate { year } title { romaji english } episodes status averageScore popularity description(asHtml:false) coverImage { medium large extraLarge } nextAiringEpisode { episode airingAt } } } }`;
-    
+
     let data = await executeAniListQuery(query, { search: searchTerm });
     let mediaList = data.data?.Page?.media || [];
     logAniListMatchDebug("AniList raw search", {
@@ -4096,17 +4096,17 @@ async function fetchFromAnilist(searchTerm, targetYear, progress, returnTop10 = 
             year: media.startDate?.year || null
         }))
     });
-    
+
     if (returnTop10) return mediaList;
     if (mediaList.length === 0) return null;
 
     // FUSE.JS FUZZY MATCHING
     const fuseOptions = {
         includeScore: true,
-        threshold: 0.45, 
+        threshold: 0.45,
         keys: [
             { name: 'title.english', weight: 1.0 },
-            { name: 'title.romaji', weight: 0.8 } 
+            { name: 'title.romaji', weight: 0.8 }
         ]
     };
 
@@ -4923,14 +4923,14 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
     let resolvedOffset = null;
     let baseAnimeData = null;
     let crSeasonMeta = null;
-    
+
     let forceOvaSearch = isSpecial || (seasonTitle && (seasonTitle.toLowerCase().includes("ova") || seasonTitle.toLowerCase().includes("oad")));
     const ensureCRSeasonMeta = async () => {
         if (crSeasonMeta || forceOvaSearch || !rawSeriesId || !seasonId) return crSeasonMeta;
         crSeasonMeta = await fetchCRSeasonMeta(rawSeriesId, seasonId);
         return crSeasonMeta;
     };
-    const baseSq = sanitizeTitle(rawSeries); 
+    const baseSq = sanitizeTitle(rawSeries);
     const sTitleClean = sanitizeTitle(seasonTitle);
     if (forceOvaSearch && getHiddenSpecialEntryKey(baseUniqueKey)) {
         return { animeData: null, seriesId: `${baseUniqueKey}_OVA`, activeEps: absEps, isSplinter: true, hiddenSpecial: true };
@@ -4974,7 +4974,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                 let data = await executeAniListQuery(q, { id: parseInt(baseAnimeData.mal_id) });
                 if (data.data && data.data.Media && data.data.Media.id) {
                     baseAnimeData.anilist_id = data.data.Media.id;
-                    syncMemory[baseUniqueKey] = baseAnimeData; 
+                    syncMemory[baseUniqueKey] = baseAnimeData;
                     chrome.storage.local.set({ syncMemory: syncMemory });
                 }
             } catch (e) {}
@@ -4984,7 +4984,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
             await ensureCRSeasonMeta();
             const queries = generateSearchQueries(rawSeries, seasonTitle, seasonNum);
             for (let q of queries) {
-                try { 
+                try {
                     let candidates = await fetchFromAnilist(
                         q,
                         crYear,
@@ -4993,8 +4993,8 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                         baseSq,
                         sTitleClean,
                         crSeasonMeta?.total_eps || null
-                    ); 
-                    
+                    );
+
                     if (candidates && candidates.length > 0) {
                         let sortedCandidates = executeSmartSort(
                             candidates,
@@ -5008,7 +5008,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                         );
                         let bestMatch = sortedCandidates[0];
                         let runnerUp = sortedCandidates[1];
-                        
+
                         let isConfused = false;
 
                         // CHECK 1: Episode Overflow
@@ -5037,14 +5037,14 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                             let aTitleEn = (bestMatch.title?.english || "").toLowerCase();
                             let aTitleRo = (bestMatch.title?.romaji || "").toLowerCase();
                             let isExactName = (aTitleEn === baseSq || aTitleRo === baseSq);
-                            
+
                             if (yearDiff > 1 && !isExactName) isConfused = true;
                         }
 
                         // THE PANIC BUTTON
                         if (isConfused && rawSeriesId && seasonId) {
                             let crMetaData = await ensureCRSeasonMeta();
-                            
+
                             const bestMatchIsAiring = bestMatch && (bestMatch.status === "RELEASING" || bestMatch.status === "Currently Airing" || bestMatch.airing);
                             const totalEpsToUse = bestMatchIsAiring ? null : crMetaData?.total_eps;
 
@@ -5102,7 +5102,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                             cr_season_title: seasonTitle || null,
                             offset: Number.isFinite(Number(resolvedOffset)) ? Number(resolvedOffset) : undefined
                         });
-                        break; 
+                        break;
                     }
                 } catch(e) {}
             }
@@ -5218,7 +5218,7 @@ let syncWorkerRunId = 0;
 let syncPrepareRunId = 0;
 let syncCancelRequested = false;
 let stats = { total: 0, updated: 0, skipped: 0, failed: 0 };
-let syncMemory = {}; 
+let syncMemory = {};
 chrome.storage.local.get("syncMemory", (data) => {
     if (data.syncMemory) syncMemory = data.syncMemory;
 });
@@ -6806,14 +6806,14 @@ async function startQueueWorker(options = {}) {
     const shouldStopSyncWorker = () => syncCancelRequested || workerRunId !== syncWorkerRunId;
 
     while (processQueue.length > 0 && !shouldStopSyncWorker()) {
-        const task = processQueue.shift(); 
+        const task = processQueue.shift();
         if (shouldStopSyncWorker()) break;
         const baseSeriesId = task.series_id || task.rawSeries;
-        let crWatched = task.progress.watchedAbs; 
+        let crWatched = task.progress.watchedAbs;
         const crCurrent = Number.isFinite(Number(task.progress.currentAbs)) ? Number(task.progress.currentAbs) : crWatched;
         const relCurrent = Number.isFinite(Number(task.progress.currentRel)) ? Number(task.progress.currentRel) : task.progress.watchedRel;
         let finalStatus = task.progress.status;
-        
+
         console.log(`[Sync Engine] [Queue Worker] Processing task: "${task.rawSeries}". Source: ${task.source}, crWatched: ${crWatched}, crCurrent: ${crCurrent}, relCurrent: ${relCurrent}, status: ${finalStatus}`);
         broadcastToPopup("SYNC_LOG", { text: `Processing: ${task.rawSeries}...` });
 
@@ -6943,14 +6943,14 @@ async function startQueueWorker(options = {}) {
                 } else {
                 const isAlreadyBehind = (mem.available_eps !== undefined && mem.available_eps > currentAbs);
                 const nowUnix = Math.floor(Date.now() / 1000);
-                
+
                 if (isAlreadyBehind) {
                     setNewEpisodeState(mem, mem.available_eps, newEpisodeProgressCandidates, 'japanese');
                     mem.is_delayed = false;
                     finalizeCompletedReleaseState(mem);
                 } else {
                     let isTimeForNewEp = false;
-                    
+
                     if (mem.next_airing_time) {
                         isTimeForNewEp = isPastReleaseBuffer(mem.next_airing_time, nowUnix);
                     } else {
@@ -6972,16 +6972,16 @@ async function startQueueWorker(options = {}) {
                                 }
                             }
                             didSilentFetch = true;
-                            
+
                             if (freshData) {
                                 // --- NEW: Patch missing total episodes ---
-                                let memTarget = mem; 
+                                let memTarget = mem;
                                 let forcedUIUpdate = false;
                                 // 1. Try AniList first
                                 if ((!memTarget.total_eps || memTarget.total_eps === "?") && freshData.episodes) {
                                     memTarget.total_eps = freshData.episodes;
                                     forcedUIUpdate = true;
-                                } 
+                                }
                                 // 2. If AniList failed, try Jikan (MyAnimeList) safely
                                 else if ((!memTarget.total_eps || memTarget.total_eps === "?") && memTarget.mal_id) {
                                     if (Date.now() > (typeof malCooldownUntil !== 'undefined' ? malCooldownUntil : 0)) {
@@ -7002,7 +7002,7 @@ async function startQueueWorker(options = {}) {
                                         }
                                     }
                                 }
-                                if (forcedUIUpdate) chrome.storage.local.set({ syncMemory: syncMemory });  
+                                if (forcedUIUpdate) chrome.storage.local.set({ syncMemory: syncMemory });
                                 const previousAvailable = mem.available_eps;
                                 let fAvail = getAniListAvailableEpisodeCount(freshData, previousAvailable);
                                 let fNext = getAniListNextAiringTime(freshData, mem.next_airing_time);
@@ -7054,17 +7054,17 @@ async function startQueueWorker(options = {}) {
             syncSessionState.feed.push(updatePill);
             broadcastToPopup("PILL_UPDATE", { stats: stats, pill: updatePill });
             queueSequelHintForPill(updatePill);
-            
+
             if (shouldStopSyncWorker()) break;
             await sleep(20);
-            continue; 
+            continue;
         }
 
        let resolved = await resolveAnimeMatch(baseSeriesId, task.rawSeries, task.seasonTitle, task.seasonNum, task.year, crCurrent, relCurrent, task.episodeTitle, task.progress.isSpecial, task.rawSeriesId, task.seasonId, {
             allowHistoryLookup: task.source === 'Watchlist' || task.source === 'History'
         });
         if (shouldStopSyncWorker()) break;
-        
+
         let animeData = resolved.animeData;
         let seriesId = resolved.seriesId;
         console.log(`[Sync Engine] [Queue Worker] Match resolution result for "${task.rawSeries}": matched: ${!!animeData}, seriesId: ${seriesId}`, animeData ? { title: animeData.title, mal_id: animeData.mal_id, anilist_id: animeData.anilist_id } : {});
@@ -7077,7 +7077,7 @@ async function startQueueWorker(options = {}) {
         const progressDelta = relDelta !== null ? relDelta : absDelta;
         let finalWatched = Math.max(0, Number(resolved.activeEps || 0) - progressDelta);
         if (animeData) applyCrunchyrollTaskIdentity(animeData, task);
-        
+
         let currentAbs = task.progress.currentAbs;
         if (animeData && animeData.offset !== undefined) {
              currentAbs = task.progress.currentAbs - animeData.offset;
@@ -7138,8 +7138,8 @@ async function startQueueWorker(options = {}) {
             console.log(`[Sync Engine] [Queue Worker] Failed to find match for "${task.rawSeries}" in local database.`);
             broadcastToPopup("SYNC_LOG", { text: `Failed to find match in database.` });
             let fallbackTop10 = [];
-            try { 
-                let cands = await fetchFromAnilist(task.searchQueries[0] || task.rawSeries, task.year, task.progress, true, sanitizeTitle(task.rawSeries), sanitizeTitle(task.seasonTitle), null); 
+            try {
+                let cands = await fetchFromAnilist(task.searchQueries[0] || task.rawSeries, task.year, task.progress, true, sanitizeTitle(task.rawSeries), sanitizeTitle(task.seasonTitle), null);
                 fallbackTop10 = cands || [];
             } catch (e) {}
             if (shouldStopSyncWorker()) break;
@@ -7173,7 +7173,7 @@ async function startQueueWorker(options = {}) {
                 error: "Needs manual link"
             });
             broadcastToPopup("PILL_UPDATE", { stats: stats, pill: failPill });
-            
+
             if (processQueue.length > 0 && !shouldStopSyncWorker()) await sleep(1500);
             continue;
         }
@@ -7241,7 +7241,7 @@ async function startQueueWorker(options = {}) {
         }
 
         let isAiringShow = animeData.status === "RELEASING" || animeData.status === "Currently Airing" || animeData.airing;
-        
+
         const total = getFiniteEpisodeNumber(animeData.total_eps);
         const reachedKnownTotal = total !== null && total > 0 && Number(finalWatched) >= total;
 
@@ -7277,18 +7277,18 @@ async function startQueueWorker(options = {}) {
             ? storedAnimeEps === finalWatchedNumber
             : animeData.eps === finalWatched;
         const isSameStatus = String(animeData.status || '') === String(finalStatus || '');
-        
+
         if (
             !hasChanges
             && isSameEps
             && isSameStatus
             && syncMemory[seriesId]
         ) {
-            stats.skipped++; 
+            stats.skipped++;
             syncSessionState.stats = stats;
-            let didSilentFetch = false; 
-            let wasDelayed = false; 
-            
+            let didSilentFetch = false;
+            let wasDelayed = false;
+
             const finaleLatest = getCrunchyrollLatestEpisode(seriesId, animeData)?.episodeNumber
                 ?? task.crLatestEpisode;
             const shouldCheckCrunchyrollFinale = isCaughtUpForCrunchyrollFinale(animeData, finaleLatest, currentAbs);
@@ -7321,14 +7321,14 @@ async function startQueueWorker(options = {}) {
                 } else {
                 const isAlreadyBehind = (animeData.available_eps !== undefined && animeData.available_eps > currentAbs);
                 const nowUnix = Math.floor(Date.now() / 1000);
-                
+
                 if (isAlreadyBehind) {
                     setNewEpisodeState(animeData, animeData.available_eps, newEpisodeProgressCandidates, 'japanese');
                     animeData.is_delayed = false;
                     finalizeCompletedReleaseState(animeData);
                 } else {
                     let isTimeForNewEp = false;
-                    
+
                     if (animeData.next_airing_time) {
                         isTimeForNewEp = isPastReleaseBuffer(animeData.next_airing_time, nowUnix);
                     } else {
@@ -7349,8 +7349,8 @@ async function startQueueWorker(options = {}) {
                                     freshData = data.data.Media;
                                 }
                             }
-                            didSilentFetch = true; 
-                            
+                            didSilentFetch = true;
+
                             if (freshData) {
                                 const previousAvailable = animeData.available_eps;
                                 let fAvail = getAniListAvailableEpisodeCount(freshData, previousAvailable);
@@ -7358,17 +7358,17 @@ async function startQueueWorker(options = {}) {
 
                                 if (isFreshAiringDataDelayed(animeData.next_airing_time, fAvail, previousAvailable, fNext, nowUnix)) wasDelayed = true;
                                 const previousNextAiringTime = animeData.next_airing_time;
-                                animeData.available_eps = fAvail; 
-                                animeData.next_airing_time = fNext; 
+                                animeData.available_eps = fAvail;
+                                animeData.next_airing_time = fNext;
                                 animeData.last_silent_check = nowUnix;
                                 animeData.last_alert_count_check = nowUnix;
                                 setNewEpisodeState(animeData, fAvail, newEpisodeProgressCandidates, 'japanese');
                                 updateReleaseTiming(animeData, 'japanese', fAvail, previousNextAiringTime || nowUnix, fNext);
-                                animeData.is_delayed = wasDelayed; 
+                                animeData.is_delayed = wasDelayed;
                                 finalizeCompletedReleaseState(animeData);
 
                                 delete animeData.description;
-                                syncMemory[seriesId] = animeData; 
+                                syncMemory[seriesId] = animeData;
                                 chrome.storage.local.set({ syncMemory: syncMemory });
                             }
                         } catch (e) { }
@@ -7407,10 +7407,10 @@ async function startQueueWorker(options = {}) {
             broadcastToPopup("SYNC_LOG", { text: `Found in cache. Already up to date.` });
             broadcastToPopup("PILL_UPDATE", { stats: stats, pill: skipPill });
             queueSequelHintForPill(skipPill);
-            
+
             if (shouldStopSyncWorker()) break;
-            await sleep(didSilentFetch ? 80 : 50); 
-            continue; 
+            await sleep(didSilentFetch ? 80 : 50);
+            continue;
         }
 
         if (previousEps !== null && Number(finalWatched) < previousEps && syncMemory[seriesId]) {
@@ -7532,7 +7532,7 @@ async function startQueueWorker(options = {}) {
             });
             if (shouldStopSyncWorker()) break;
 
-            stats.updated++; 
+            stats.updated++;
             syncSessionState.stats = stats;
             const isNewAddition = !syncMemory[seriesId];
             let isAiring = animeData.status === "RELEASING" || animeData.status === "Currently Airing" || animeData.airing;
@@ -7575,7 +7575,7 @@ async function startQueueWorker(options = {}) {
                 cr_eps: crWatched,
                 offset: animeData.offset,
                 status: finalStatus,
-                status_locked: animeData.status_locked || false, 
+                status_locked: animeData.status_locked || false,
                 airing: isAiring,
                 cr_series_id: animeData.cr_series_id || task.rawSeriesId || null,
                 cr_season_sequence: animeData.cr_season_sequence || task.seasonNum || null,
@@ -7653,7 +7653,7 @@ async function startQueueWorker(options = {}) {
                 error: err?.message || "Account update failed"
             });
             broadcastToPopup("SYNC_LOG", { text: `Sync Error: ${err.message}` });
-            
+
             let errPill = {
                 series_id: seriesId,
                 title: task.rawSeries,
@@ -7681,7 +7681,7 @@ async function startQueueWorker(options = {}) {
     } else if (!options.quietComplete) {
         broadcastToPopup("SYNC_COMPLETE", { stats: stats });
     }
-    
+
     crSeriesMetaCache = {};
 }
 
@@ -8237,14 +8237,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         syncCancelRequested = true;
         syncWorkerRunId++;
         syncPrepareRunId++;
-        processQueue = []; 
-        isProcessing = false; 
+        processQueue = [];
+        isProcessing = false;
         crSeriesMetaCache = {};
         syncSessionState.isActive = false;
         syncSessionState.feed = [];
         syncSessionState.stats = { total: 0, updated: 0, skipped: 0, failed: 0 };
         sendResponse({ success: true });
-        return true; 
+        return true;
     }
 
     if (request.action === "clear_all_data") {
@@ -8329,6 +8329,59 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
+    if (request.action === "check_live_watchlist_status") {
+        const anilistId = Number(request.anilist_id);
+        const malId = Number(request.mal_id);
+
+        (async () => {
+            const prefs = await chrome.storage.local.get(['sync_mode', 'mal_access_token', 'anilist_access_token', 'anilist_username']);
+            const mode = prefs.sync_mode || 'mal';
+
+            if ((mode === 'anilist' || mode === 'both') && Number.isFinite(anilistId) && prefs.anilist_access_token && prefs.anilist_username) {
+                try {
+                    const q = `query ($mediaId: Int, $userName: String) { MediaList(mediaId: $mediaId, userName: $userName) { status } }`;
+                    const data = await executeAniListQuery(q, { mediaId: anilistId, userName: prefs.anilist_username });
+                    const status = data?.data?.MediaList?.status;
+                    if (status) {
+                        const mapped = {
+                            'PLANNING': 'plan_to_watch',
+                            'CURRENT': 'watching',
+                            'COMPLETED': 'completed',
+                            'PAUSED': 'on_hold',
+                            'DROPPED': 'dropped',
+                            'REPEATING': 'watching'
+                        }[status] || 'plan_to_watch';
+                        return { success: true, status: mapped };
+                    }
+                } catch (e) {
+                    console.error("[Sync Engine] AniList live status query failed:", e);
+                }
+            }
+
+            if ((mode === 'mal' || mode === 'both') && Number.isFinite(malId) && prefs.mal_access_token) {
+                try {
+                    const res = await fetch(`https://api.myanimelist.net/v2/anime/${malId}?fields=my_list_status`, {
+                        headers: { 'Authorization': `Bearer ${prefs.mal_access_token}` }
+                    });
+                    if (res.ok) {
+                        const malData = await res.json();
+                        const status = malData?.my_list_status?.status;
+                        if (status) {
+                            return { success: true, status: status };
+                        }
+                    }
+                } catch (e) {
+                    console.error("[Sync Engine] MAL live status query failed:", e);
+                }
+            }
+
+            return { success: true, status: null };
+        })()
+            .then((result) => sendResponse(result))
+            .catch((error) => sendResponse({ success: false, error: error?.message || 'Live check failed' }));
+        return true;
+    }
+
     if (request.action === "debug_recheck_cr_new_episode_tags") {
         debugRecheckCrunchyrollNewEpisodeTags(request.series_ids || [])
             .then((result) => sendResponse(result))
@@ -8341,17 +8394,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             .catch((error) => sendResponse({ success: false, error: error?.message || 'CR latest debug failed.' }));
         return true;
     }
-    
+
     if (request.action === "check_auth") {
         chrome.storage.local.get(['mal_access_token', 'mal_username', 'anilist_access_token', 'anilist_username'], (data) => {
-            sendResponse({ 
-                mal_connected: !!data.mal_access_token, 
+            sendResponse({
+                mal_connected: !!data.mal_access_token,
                 mal_username: data.mal_username || "Linked",
                 anilist_connected: !!data.anilist_access_token,
                 anilist_username: data.anilist_username || "Linked"
             });
         });
-        return true; 
+        return true;
     }
 
     if (request.action === "authenticate_mal") { authenticateMAL().then(res => sendResponse(res)); return true; }
@@ -8557,13 +8610,13 @@ if (request.action === "start_sync") {
             broadcastSyncPhase('Loading Crunchyroll profile...');
             const myAccountId = await getActiveCrunchyrollProfileId();
             if (isStalePrepareRun()) return;
-            
+
             // If no ID is returned (e.g., not logged in), abort the sync safely
             if (!myAccountId) {
                 safeSendStartResponse({ success: false });
                 return;
             }
-            
+
             const fetchCrunchyrollSource = request.target === 'History' ? fetchCrunchyrollWatchHistory : fetchCrunchyrollWatchlist;
             broadcastSyncPhase(request.target === 'History' ? 'Fetching Crunchyroll watch history...' : 'Fetching Crunchyroll watchlist...');
             fetchCrunchyrollSource(myAccountId).then(async rawList => {
@@ -8806,13 +8859,13 @@ if (request.action === "start_sync") {
                 if (!isStalePrepareRun()) safeSendStartResponse({ success: false });
             });
         });
-        return true; 
+        return true;
     }
 
     if (request.action === "manual_search") {
         const query = `query ($search: String) { Page(page: 1, perPage: 10) { media(search: $search, type: ANIME) { id idMal format episodes title { romaji english } startDate { year } coverImage { extraLarge large medium } } } }`;
         executeAniListQuery(query, { search: request.query })
-        .then(async data => { 
+        .then(async data => {
             let results = data.data.Page.media.map(anime => ({
                 id: anime.id,
                 idMal: anime.idMal,
@@ -8821,8 +8874,8 @@ if (request.action === "start_sync") {
                 title: { english: anime.title.english, romaji: anime.title.romaji },
                 startDate: { year: anime.startDate.year || '?' },
                 cover: anime.coverImage.extraLarge || anime.coverImage.large || anime.coverImage.medium
-            })).filter(a => a.idMal || a.id); 
-            
+            })).filter(a => a.idMal || a.id);
+
             // --- NEW: Jikan Fallback for Search Results ---
             for (let res of results) {
                 // Only ask Jikan if AniList failed to provide the episodes
@@ -9213,7 +9266,7 @@ if (request.action === "start_sync") {
 
     if (request.action === "fetch_mal_details") {
         if (!request.mal_id && !request.anilist_id) return;
-        
+
         async function fetchDetailsWithTimeout() {
             const detailPrefs = await chrome.storage.local.get(['new_episode_alert_source', 'stats_source_pref']);
             const cachedEntry = syncMemory[request.series_id] || null;
@@ -9295,7 +9348,7 @@ if (request.action === "start_sync") {
             let userRating = null;
             try {
                 const tokens = await chrome.storage.local.get(['mal_access_token', 'anilist_access_token']);
-                
+
                 // 1. Try MAL first
                 if (request.mal_id && tokens.mal_access_token) {
                     let userRes = await fetch(`https://api.myanimelist.net/v2/anime/${request.mal_id}?fields=my_list_status`, {
@@ -9308,7 +9361,7 @@ if (request.action === "start_sync") {
                         }
                     }
                 }
-                
+
                 // 2. Fallback to AniList
                 if (!userRating && request.anilist_id && tokens.anilist_access_token) {
                     const alQuery = `query($id: Int) { Media(id: $id) { mediaListEntry { score(format: POINT_10) } } }`;
@@ -9445,7 +9498,7 @@ if (request.action === "start_sync") {
                     else if (localDate.toDateString() === tomorrow.toDateString()) { dayStr = "Tomorrow"; }
                     else { dayStr = localDate.toLocaleDateString('en-US', { weekday: 'short' }); }
                     broadcastStr = `${dayStr} ${time}`;
-                } 
+                }
                 else if (media.status === "RELEASING") broadcastStr = "Airing";
                 else if (media.status === "NOT_YET_RELEASED") broadcastStr = "Upcoming";
 
@@ -9656,7 +9709,7 @@ if (request.action === "start_sync") {
             stats.failed = Math.max(0, (stats.failed || 0) - 1);
         }
         let oldMem = syncMemory[request.series_id] || {};
-        
+
         let rawCrEps = oldMem.cr_eps;
         if (rawCrEps === undefined && request.cr_eps !== undefined) rawCrEps = request.cr_eps;
         if ((activeTrackingState.seriesId === request.series_id || activeTrackingState.seriesId === `${request.series_id}_OVA`) && activeTrackingState.crEps !== undefined) {
@@ -9672,8 +9725,8 @@ if (request.action === "start_sync") {
             needsCalc = false;
         }
 
-        if(syncMemory[request.series_id]) delete syncMemory[request.series_id]; 
-        
+        if(syncMemory[request.series_id]) delete syncMemory[request.series_id];
+
         pushSyncUpdate(request.anilist_id, request.mal_id, request.eps, request.status, null).then(async () => {
             await addAuditLogEntry({
                 type: "success",
@@ -9699,7 +9752,7 @@ if (request.action === "start_sync") {
             }
             syncMemory[request.series_id] = {
                 mal_id: request.mal_id, anilist_id: request.anilist_id, title: request.title, cover: request.cover, coverLg: request.cover,
-                eps: request.eps, cr_eps: rawCrEps, offset: newOffset, needs_offset_calc: needsCalc, 
+                eps: request.eps, cr_eps: rawCrEps, offset: newOffset, needs_offset_calc: needsCalc,
                 status: request.status, status_locked: true, total_eps: totalEps, airing: isAiring, has_new_ep: false, new_ep_count: 0, is_delayed: false, userRating: null,
                 cr_series_id: request.cr_series_id || oldMem.cr_series_id || null,
                 cr_season_sequence: request.cr_season_sequence || oldMem.cr_season_sequence || null,
@@ -9708,12 +9761,12 @@ if (request.action === "start_sync") {
                 cr_combined_part: request.cr_combined_part || oldMem.cr_combined_part || null
             };
             chrome.storage.local.set({ syncMemory: syncMemory });
-            
+
             if (activeTrackingState.seriesId === request.series_id || activeTrackingState.seriesId === `${request.series_id}_OVA`) {
-                activeTrackingState.episodeId = null; 
+                activeTrackingState.episodeId = null;
             }
 
-            broadcastToPopup("PILL_UPDATE", { 
+            broadcastToPopup("PILL_UPDATE", {
                 stats: stats,
                 pill: { ...syncMemory[request.series_id], series_id: request.series_id, action: "Linked", is_new: false, is_airing: isAiring }
             });
@@ -9732,8 +9785,8 @@ if (request.action === "start_sync") {
 
     if (request.action === "update_episodes") {
         let mem = syncMemory[request.series_id];
-        if (!mem && (activeTrackingState.seriesId === request.series_id || activeTrackingState.seriesId === `${request.series_id}_OVA`)) { 
-            mem = { ...activeTrackingState.animeData }; 
+        if (!mem && (activeTrackingState.seriesId === request.series_id || activeTrackingState.seriesId === `${request.series_id}_OVA`)) {
+            mem = { ...activeTrackingState.animeData };
         }
 
         let newStatus = null; // Track if we need a status update
@@ -9745,12 +9798,12 @@ if (request.action === "start_sync") {
                 rawCrEps = isCompleted ? activeTrackingState.crEps : Math.max(0, activeTrackingState.crEps - 1);
             }
 
-            if (rawCrEps !== undefined) { 
-                mem.cr_eps = rawCrEps; 
-                mem.offset = rawCrEps - request.eps; 
-                delete mem.needs_offset_calc; 
-            } else { 
-                mem.needs_offset_calc = true; 
+            if (rawCrEps !== undefined) {
+                mem.cr_eps = rawCrEps;
+                mem.offset = rawCrEps - request.eps;
+                delete mem.needs_offset_calc;
+            } else {
+                mem.needs_offset_calc = true;
             }
 
             mem.eps = request.eps;
@@ -9767,10 +9820,10 @@ if (request.action === "start_sync") {
 
         if (activeTrackingState.seriesId === request.series_id || activeTrackingState.seriesId === `${request.series_id}_OVA`) {
             activeTrackingState.eps = request.eps;
-            if (activeTrackingState.animeData) { 
-                activeTrackingState.animeData.eps = request.eps; 
+            if (activeTrackingState.animeData) {
+                activeTrackingState.animeData.eps = request.eps;
                 if (newStatus) activeTrackingState.animeData.status = newStatus;
-                activeTrackingState.animeData.offset = (mem && mem.offset !== undefined) ? mem.offset : activeTrackingState.animeData.offset; 
+                activeTrackingState.animeData.offset = (mem && mem.offset !== undefined) ? mem.offset : activeTrackingState.animeData.offset;
             }
         }
 
@@ -9821,10 +9874,10 @@ if (request.action === "start_sync") {
                 });
                 sendResponse({ success: false, error: e.message });
             });
-            
-        return true; 
+
+        return true;
     }
-    
+
     if (request.action === "update_rating") {
         const mem = syncMemory[request.series_id];
         const clearRating = request.clearRating || request.rating === null || request.rating === undefined || request.rating === '' || request.rating === '➕' || request.rating === 'âž•';
@@ -9858,14 +9911,14 @@ if (request.action === "start_sync") {
             });
         return true;
     }
-    
+
     if (request.action === "update_status") {
         let mem = syncMemory[request.series_id];
         if (!mem && (activeTrackingState.seriesId === request.series_id || activeTrackingState.seriesId === `${request.series_id}_OVA`)) { mem = { ...activeTrackingState.animeData }; }
 
         if (mem) {
             mem.status = request.status;
-            mem.status_locked = true; 
+            mem.status_locked = true;
 
             if (request.eps !== undefined) {
                 let rawCrEps = mem.cr_eps;
@@ -9874,7 +9927,7 @@ if (request.action === "start_sync") {
                     rawCrEps = isCompleted ? activeTrackingState.crEps : Math.max(0, activeTrackingState.crEps - 1);
                 }
 
-                if (rawCrEps !== undefined) { mem.cr_eps = rawCrEps; mem.offset = rawCrEps - request.eps; delete mem.needs_offset_calc; } 
+                if (rawCrEps !== undefined) { mem.cr_eps = rawCrEps; mem.offset = rawCrEps - request.eps; delete mem.needs_offset_calc; }
                 else { mem.needs_offset_calc = true; }
                 mem.eps = request.eps;
             }
@@ -9943,7 +9996,7 @@ if (request.action === "start_sync") {
                 });
                 sendResponse({ success: false, error: e.message });
             });
-        return true; 
+        return true;
     }
 });
 
@@ -10111,11 +10164,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const timeSinceLastAttempt = now - activeTrackingState.lastAttempt;
 
         if (isNewEpisode || (isFailedState && timeSinceLastAttempt > 5000 && activeTrackingState.retryCount < 5)) {
-            
+
             if (isNewEpisode) {
                 activeTrackingState.episodeId = episodeId;
                 activeTrackingState.currentEpisode = 0;
-                activeTrackingState.retryCount = 0; 
+                activeTrackingState.retryCount = 0;
                 activeTrackingState.lockedUntil = Date.now() + 5000;
             } else {
                 activeTrackingState.retryCount++;
@@ -10125,10 +10178,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             activeTrackingState.lastAttempt = now;
             activeTrackingState.hasUpdatedMal = false;
             activeTrackingState.animeData = null;
-            
+
             fetchEpisodeMetadata(episodeId).then(async (epData) => {
                 const meta = epData.episode_metadata;
-                const episodeTitle = epData.title || ""; 
+                const episodeTitle = epData.title || "";
                 let absEps = parseInt(meta.sequence_number || meta.episode_number || meta.episode || 1);
                 if (isNaN(absEps)) absEps = 1;
                 let relEps = parseInt(meta.episode_number || meta.episode || absEps);
@@ -10139,7 +10192,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 const rawSeries = meta.series_title;
                 const sNum = getCrunchyrollSeasonNumber(meta);
                 const crYear = meta.episode_air_date ? parseInt(meta.episode_air_date.substring(0,4)) : 0;
-                
+
                 const baseId = meta.series_id || rawSeries;
                 let uniqueKey = `${baseId}_S${sNum}`;
 
@@ -10174,7 +10227,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                     }
                     return;
                 }
-                
+
                 const resolved = await resolveAnimeMatch(uniqueKey, rawSeries, meta.season_title || "", sNum, crYear, absEps, relEps, episodeTitle, hasSpecialMeta, meta.series_id, meta.season_id);
 
                 if (resolved.hiddenSpecial) {
@@ -10236,7 +10289,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                         cr_series_title: resolved.animeData.cr_series_title || rawSeries || null,
                         cr_season_title: resolved.animeData.cr_season_title || meta.season_title || null,
                         eps: activeTrackingState.eps,
-                        episode_title: episodeTitle, 
+                        episode_title: episodeTitle,
                         status: finalStatus
                     };
                 }
@@ -10267,7 +10320,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             }
 
             if (activeTrackingState.animeData) activeTrackingState.animeData.status = newStatus;
-            
+
             pushSyncUpdate(activeTrackingState.anilistId, activeTrackingState.malId, completedProgress, newStatus, null).then(async () => {
                 await addAuditLogEntry({
                     type: "success",
@@ -10297,7 +10350,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                             removeMigratedManualEntry(liveManualMigration);
                             currentMem = syncMemory;
                         }
-                        
+
                         currentMem[activeTrackingState.seriesId] = mem;
                         syncMemory = currentMem; // Keep global variable in sync
                         chrome.storage.local.set({ syncMemory: currentMem });
