@@ -2413,13 +2413,13 @@ function formatSeasonalCountdown(value, nowMs = Date.now()) {
     const seconds = Number(value);
     if (!Number.isFinite(seconds) || seconds <= 0) return 'Schedule pending';
     const diff = (seconds * 1000) - nowMs;
-    if (diff <= 0) return 'Time remaining 0d 0h 0m 0sec';
+    if (diff <= 0) return 'Airing Now!';
     const totalSeconds = Math.floor(diff / 1000);
     const days = Math.floor(totalSeconds / 86400);
     const hours = Math.floor((totalSeconds % 86400) / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const secs = totalSeconds % 60;
-    return `Time remaining ${days}d ${hours}h ${minutes}m ${secs}sec`;
+    return `Airing in ${days}d ${hours}h ${minutes}m ${secs}s`;
 }
 
 function formatSeasonalCountdownCompact(value, nowMs = Date.now()) {
@@ -2893,9 +2893,17 @@ function updateSeasonalCountdowns() {
     if (!seasonalGrid && !seasonalFocus) return;
     const now = Date.now();
     [seasonalGrid, seasonalFocus].filter(Boolean).forEach((root) => root.querySelectorAll('[data-countdown-at]').forEach((node) => {
-        node.innerText = node.dataset.countdownMode === 'compact'
-            ? formatSeasonalCountdownCompact(node.dataset.countdownAt, now)
-            : formatSeasonalCountdown(node.dataset.countdownAt, now);
+        if (node.dataset.countdownMode === 'compact') {
+            node.innerText = formatSeasonalCountdownCompact(node.dataset.countdownAt, now);
+        } else {
+            const text = formatSeasonalCountdown(node.dataset.countdownAt, now);
+            node.innerHTML = `
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
+                    <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                ${text}
+            `;
+        }
     }));
 }
 
