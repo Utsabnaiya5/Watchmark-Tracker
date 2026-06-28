@@ -2730,8 +2730,12 @@ function openSeasonalFocusShell(media) {
                 <img class="seasonal-focus-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
             </div>
             <div class="seasonal-focus-body">
-                <div class="seasonal-focus-kicker">Loading details</div>
-                <div class="seasonal-focus-title">${escapeHtml(title)}</div>
+                <div class="modal-global-header">
+                    <div class="kicker-row">
+                        <div class="seasonal-focus-kicker">Loading details</div>
+                    </div>
+                    <div class="seasonal-focus-title">${escapeHtml(title)}</div>
+                </div>
                 ${renderSeasonalLoading()}
             </div>
         </div>
@@ -2780,22 +2784,76 @@ function renderSeasonalFocus(media, scheduleAnime = null) {
                 <img class="seasonal-focus-poster" src="${escapeHtml(cover)}" data-fallback-src="${POSTER_PLACEHOLDER_LARGE}" alt="">
             </div>
             <div class="seasonal-focus-body">
-                <div class="seasonal-focus-kicker">${escapeHtml(media.status === 'NOT_YET_RELEASED' ? 'Upcoming' : String(media.status || 'Upcoming').replace(/_/g, ' '))}</div>
-                <div class="seasonal-focus-title">${escapeHtml(title)}</div>
-                <div class="seasonal-countdown" data-countdown-at="${media.startTimestamp || ''}">${escapeHtml(formatSeasonalCountdown(media.startTimestamp))}</div>
-                <div class="seasonal-focus-meta">
-                    <div><span>Premiere</span>${escapeHtml(premier)}</div>
-                    <div><span>Raw JP</span>${escapeHtml(jpTime)}</div>
-                    <div><span>Sub</span>${escapeHtml(subTime)}</div>
-                    <div><span>Dub</span>${escapeHtml(dubTime)}</div>
-                    <div><span>Studio</span>${escapeHtml(studio)}</div>
-                    <div><span>Format</span>${escapeHtml(format)}</div>
-                    <div><span>Expected</span>${escapeHtml(expected)}</div>
-                    <div><span>Plan To Watch</span>${escapeHtml(formatPlanningCount(media.planningCount))}</div>
+                <div class="modal-global-header">
+                    <div class="kicker-row">
+                        <div class="seasonal-focus-kicker">${escapeHtml(media.status === 'NOT_YET_RELEASED' ? 'Upcoming' : String(media.status || 'Upcoming').replace(/_/g, ' '))}</div>
+                    </div>
+                    <div class="seasonal-focus-title">${escapeHtml(title)}</div>
+                    <div class="netflix-specs-table">
+                        <div class="netflix-spec-col">
+                            <div class="specs-headers">Studio</div>
+                            <div class="specs-values" title="${escapeHtml(studio)}">${escapeHtml(studio)}</div>
+                        </div>
+                        <div class="netflix-spec-col">
+                            <div class="specs-headers">Format</div>
+                            <div class="specs-values">${escapeHtml(format)}</div>
+                        </div>
+                        <div class="netflix-spec-col">
+                            <div class="specs-headers">Expected</div>
+                            <div class="specs-values">${escapeHtml(expected)}</div>
+                        </div>
+                    </div>
+                    <div class="seasonal-countdown" data-countdown-at="${media.startTimestamp || ''}">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
+                            <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        ${escapeHtml(formatSeasonalCountdown(media.startTimestamp))}
+                    </div>
                 </div>
-                ${genres.length ? `<div class="seasonal-genres">${genres.map((genre) => `<span>${escapeHtml(genre)}</span>`).join('')}</div>` : ''}
-                <div class="seasonal-focus-platforms">${platformRows}</div>
-                <div class="seasonal-description">${escapeHtml(description)}</div>
+
+                <div class="modal-split-columns">
+                    <div class="body-main-content">
+                        <div class="seasonal-description">${escapeHtml(description)}</div>
+                    </div>
+                    <div class="body-side-panel">
+                        <div class="netflix-sidebar-info">
+                            ${genres.length ? `
+                            <div class="netflix-list-item">
+                                <span class="netflix-label">Genres:</span>
+                                <span class="netflix-value">${escapeHtml(genres.join(', '))}</span>
+                            </div>` : ''}
+                            <div class="netflix-list-item">
+                                <span class="netflix-label">Plan to Watch:</span>
+                                <span class="netflix-value">${escapeHtml(formatPlanningCount(media.planningCount))} users</span>
+                            </div>
+                            <div class="netflix-list-item">
+                                <span class="netflix-label">Premiere:</span>
+                                <span class="netflix-value">${escapeHtml(premier)}</span>
+                            </div>
+                            <div class="netflix-list-item schedule-list-item">
+                                <span class="netflix-label">Airing Schedule:</span>
+                                <div class="netflix-schedule-list">
+                                    <div class="netflix-sched-row">
+                                        <span class="sched-lang">Raw JP:</span>
+                                        <span class="sched-time">${escapeHtml(jpTime)}</span>
+                                    </div>
+                                    <div class="netflix-sched-row active">
+                                        <span class="sched-lang">Subtitled:</span>
+                                        <span class="sched-time">${escapeHtml(subTime)}</span>
+                                    </div>
+                                    <div class="netflix-sched-row">
+                                        <span class="sched-lang">Dubbed:</span>
+                                        <span class="sched-time">${escapeHtml(dubTime)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="netflix-platforms-row">
+                                ${platformRows}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <button class="seasonal-plan-slider${isPlanned ? ' added' : ''}" type="button" data-label="${isPlanned ? 'Added on Planning to Watch' : 'Slide to add into Watch Later'}" data-plan-id="${media.id}" data-mal-id="${media.idMal || ''}" data-title="${escapeHtml(title)}" aria-label="${isPlanned ? 'Slide back to delete from Watchlist' : 'Slide to add into Watch Later'}">
                     <span class="seasonal-slider-arrows" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
