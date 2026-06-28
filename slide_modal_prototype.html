@@ -202,6 +202,8 @@
         .modal-global-header {
             display: flex;
             flex-direction: column;
+            align-items: center;
+            text-align: center;
             gap: 2px;
             padding-bottom: 12px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -210,6 +212,7 @@
         .kicker-row {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 6px;
         }
 
@@ -539,6 +542,8 @@
 
         .netflix-specs-table {
             display: flex;
+            width: 100%;
+            box-sizing: border-box;
             gap: 0;
             margin-top: 8px;
             padding: 8px 0;
@@ -830,7 +835,6 @@
                     <div class="modal-global-header">
                         <div class="kicker-row">
                             <div class="seasonal-focus-kicker">Upcoming</div>
-                            <span class="airing-tag">Airing</span>
                         </div>
                         <div class="seasonal-focus-title">Re:ZERO -Starting Life in Another World- Season 4</div>
 
@@ -848,12 +852,6 @@
                                 <div class="specs-headers">Season</div>
                                 <div class="specs-values">Fall 2026</div>
                             </div>
-                        </div>
-                        <div class="seasonal-countdown" id="prototype-countdown">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
-                                <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
-                            </svg>
-                            Airing in 2d 6h 26m 8s
                         </div>
                     </div>
 
@@ -1108,6 +1106,7 @@
         const targetTime = Date.now() + (2 * 24 * 3600 + 6 * 3600 + 26 * 60 + 8) * 1000;
 
         function updateCountdown() {
+            if (!countdownEl) return;
             const diff = targetTime - Date.now();
             if (diff <= 0) {
                 countdownEl.innerHTML = `
@@ -1130,8 +1129,10 @@
                 Airing in ${days}d ${hours}h ${minutes}m ${seconds}s
             `;
         }
-        setInterval(updateCountdown, 1000);
-        updateCountdown();
+        if (countdownEl) {
+            setInterval(updateCountdown, 1000);
+            updateCountdown();
+        }
     </script>
 </body>
 </html>
