@@ -18,6 +18,7 @@ const CLOUD_STALE_SYNC_MS = 90000;
 const AUDIT_LOG_KEY = "auditLog";
 const AUDIT_LOG_LIMIT = 50;
 const DEBUG_ANILIST_MATCHING = false;
+const ENABLE_VERBOSE_TRACE_LOGS = false;
 const ANIME_SCHEDULE_API_BASE = "https://animeschedule.net/api/v3";
 const ANIME_SCHEDULE_CACHE_MS = 10 * 60 * 1000;
 const ANIME_SCHEDULE_TIMETABLE_CACHE_MS = 6 * 60 * 60 * 1000;
@@ -30,6 +31,10 @@ let applyingCloudState = false;
 let animeScheduleCache = new Map();
 let animeScheduleTimetableCache = new Map();
 let animeScheduleReleaseTimeCache = new Map();
+
+function verboseTraceLog(...args) {
+    if (ENABLE_VERBOSE_TRACE_LOGS) console.log(...args);
+}
 
 async function callCloudFunction(functionName, body, deviceToken = null) {
     const headers = {
@@ -449,7 +454,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name !== CLOUD_INITIAL_SYNC_ALARM) return;
     syncCloudState().catch((error) => console.error("Alarm cloud sync failed:", error));
 });
-
 const AUTH_SERVICE_LABELS = {
     mal: "MyAnimeList",
     anilist: "AniList"
@@ -1272,7 +1276,7 @@ async function fetchCrunchyrollLatestEpisodeIndex() {
             }
         }
         if (currentNewEpisodeAlertSource === 'crunchyroll') {
-            console.log('[CR Latest Trace]', {
+            verboseTraceLog('[CR Latest Trace]', {
                 source: 'browse-newly-added',
                 ms: Math.round(performance.now() - startedAt),
                 items: items.length,
@@ -1362,7 +1366,7 @@ async function fetchCrunchyrollSimulcastEpisodeIndex() {
         }
 
         if (currentNewEpisodeAlertSource === 'crunchyroll') {
-            console.log('[CR Simulcast Trace]', {
+            verboseTraceLog('[CR Simulcast Trace]', {
                 source: 'simulcastcalendar',
                 ms: Math.round(performance.now() - startedAt),
                 indexedKeys: index.size
@@ -2292,7 +2296,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
         await new Promise((resolve) => chrome.storage.local.set({ syncMemory: memory }, resolve));
     }
     if (checked > 0) {
-        console.log('[AnimeSchedule Timetable Precheck]', { checked, updated, rows: rows.length });
+        verboseTraceLog('[AnimeSchedule Timetable Precheck]', { checked, updated, rows: rows.length });
     }
     return { checked, updated };
 }
@@ -2340,7 +2344,7 @@ async function fetchAnimeScheduleReleaseTimeState(entry, mode = currentNewEpisod
 
     const animeState = getAnimeScheduleAiringState(anime, entry);
     if (animeState?.isDelayed) {
-        console.log(currentNewEpisodeAlertSource === 'crunchyroll' ? '[CR Schedule Trace]' : '[JP Schedule Trace]', {
+        verboseTraceLog(currentNewEpisodeAlertSource === 'crunchyroll' ? '[CR Schedule Trace]' : '[JP Schedule Trace]', {
             title: entry?.title || anime?.title || route,
             source: 'anime-delay',
             route,
@@ -2368,7 +2372,7 @@ async function fetchAnimeScheduleReleaseTimeState(entry, mode = currentNewEpisod
 
     const state = getAnimeScheduleReleaseTimeStateFromRows(entry, releaseTimes, anime, mode);
     if (state) {
-        console.log(currentNewEpisodeAlertSource === 'crunchyroll' ? '[CR Schedule Trace]' : '[JP Schedule Trace]', {
+        verboseTraceLog(currentNewEpisodeAlertSource === 'crunchyroll' ? '[CR Schedule Trace]' : '[JP Schedule Trace]', {
             title: entry?.title || anime?.title || route,
             source: 'release-page',
             route,
@@ -2504,7 +2508,7 @@ async function fetchAnimeScheduleAnime(entry) {
     const label = entry?.title || entry?.cr_season_title || entry?.cr_series_title || cacheKey;
     if (cached && Date.now() - cached.fetchedAt < ANIME_SCHEDULE_CACHE_MS) {
         if (currentNewEpisodeAlertSource === 'japanese') {
-            console.log('[JP Schedule Trace]', {
+            verboseTraceLog('[JP Schedule Trace]', {
                 title: label,
                 cacheKey,
                 source: 'cache',
@@ -2531,7 +2535,7 @@ async function fetchAnimeScheduleAnime(entry) {
             const elapsed = Math.round(performance.now() - startedAt);
             if (!response.ok) {
                 if (currentNewEpisodeAlertSource === 'japanese') {
-                    console.log('[JP Schedule Trace]', { title: label, cacheKey, source: 'network', query, ms: elapsed, ok: false, statusCode: response.status });
+                    verboseTraceLog('[JP Schedule Trace]', { title: label, cacheKey, source: 'network', query, ms: elapsed, ok: false, statusCode: response.status });
                 }
                 continue;
             }
@@ -2540,7 +2544,7 @@ async function fetchAnimeScheduleAnime(entry) {
             if (anime) {
                 animeScheduleCache.set(cacheKey, { fetchedAt: Date.now(), anime });
                 if (currentNewEpisodeAlertSource === 'japanese') {
-                    console.log('[JP Schedule Trace]', {
+                    verboseTraceLog('[JP Schedule Trace]', {
                         title: label,
                         cacheKey,
                         source: 'network',
@@ -2556,16 +2560,16 @@ async function fetchAnimeScheduleAnime(entry) {
                 return anime;
             }
             if (currentNewEpisodeAlertSource === 'japanese') {
-                console.log('[JP Schedule Trace]', { title: label, cacheKey, source: 'network', query, ms: elapsed, ok: true, empty: true });
+                verboseTraceLog('[JP Schedule Trace]', { title: label, cacheKey, source: 'network', query, ms: elapsed, ok: true, empty: true });
             }
         } catch (error) {
             if (currentNewEpisodeAlertSource === 'japanese') {
-                console.log('[JP Schedule Trace]', { title: label, cacheKey, source: 'network', query, error: error?.message || String(error) });
+                verboseTraceLog('[JP Schedule Trace]', { title: label, cacheKey, source: 'network', query, error: error?.message || String(error) });
             }
         }
     }
     if (currentNewEpisodeAlertSource === 'japanese') {
-        console.log('[JP Schedule Trace]', { title: label, cacheKey, source: 'miss', queries: queries.length });
+        verboseTraceLog('[JP Schedule Trace]', { title: label, cacheKey, source: 'miss', queries: queries.length });
     }
     return null;
 }
@@ -3157,7 +3161,7 @@ function logSkippedAnimeScheduleRefresh(entry) {
     const expectedAt = currentNewEpisodeAlertSource === 'crunchyroll'
         ? getExpectedReleaseTime(entry, 'crunchyroll')
         : getStoredJapaneseScheduleTime(entry);
-    console.log(currentNewEpisodeAlertSource === 'crunchyroll' ? '[CR Schedule Trace]' : '[JP Schedule Trace]', {
+    verboseTraceLog(currentNewEpisodeAlertSource === 'crunchyroll' ? '[CR Schedule Trace]' : '[JP Schedule Trace]', {
         title: entry?.title || entry?.cr_season_title || entry?.cr_series_title || 'Unknown',
         source: 'skip-window',
         expectedAt,
@@ -3318,7 +3322,7 @@ function applyCrunchyrollNewEpisodeAlert(seriesId, animeData, currentAbs, previo
         }
         animeData.last_cr_alert_check = Math.floor(Date.now() / 1000);
         if (traceBase) {
-            console.log('[CR Latest Trace]', {
+            verboseTraceLog('[CR Latest Trace]', {
                 ...traceBase,
                 result: 'no-latest-found',
                 hasNew: animeData.has_new_ep,
@@ -3341,7 +3345,7 @@ function applyCrunchyrollNewEpisodeAlert(seriesId, animeData, currentAbs, previo
     animeData.cr_latest_public_at = latest.lastPublic || animeData.cr_latest_public_at || null;
     updateReleaseTiming(animeData, 'crunchyroll', latestEpisode, latest.lastPublic || Math.floor(Date.now() / 1000));
     if (traceBase) {
-            console.log('[CR Latest Trace]', {
+            verboseTraceLog('[CR Latest Trace]', {
                 ...traceBase,
                 result: 'latest-found',
                 latestEpisode,
@@ -5256,6 +5260,7 @@ function applyModeSpecificPillState(pill) {
 }
 
 function emitAiringPillTrace(stage, seriesId, entry, details = {}) {
+    if (!ENABLE_VERBOSE_TRACE_LOGS) return;
     if (!entry || (!entry.airing && entry.status !== 'RELEASING' && !entry.is_delayed && !entry.recently_finished_airing)) return;
     const crLatest = getFiniteEpisodeNumber(entry.cr_latest_episode);
     const offset = getFiniteEpisodeNumber(entry.offset);
@@ -8067,7 +8072,7 @@ async function debugCrunchyrollLatestForTitle(query = '') {
         latestIndexSize: crLatestEpisodeIndex.size,
         memoryMatches
     };
-    console.log('[CR Latest Trace]', result);
+    verboseTraceLog('[CR Latest Trace]', result);
     return result;
 }
 
@@ -8111,7 +8116,7 @@ async function debugCrunchyrollNewlyAddedList(limit = 100) {
         returned: items.length,
         items: mapped
     };
-    console.log('[CR Newly Added Debug]', result);
+    verboseTraceLog('[CR Newly Added Debug]', result);
     return result;
 }
 

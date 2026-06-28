@@ -4785,33 +4785,6 @@ function appendPill(pillData, skipAnim = false) {
     const finaleDecision = evaluateFinaleRibbon(pillData);
     const finaleRibbonText = finaleDecision.text;
     pill.dataset.finaleReason = finaleDecision.reason;
-    if (pillData.airing || pillData.is_airing || pillData.is_delayed || pillData.recently_finished_airing) {
-        const crLatest = getFiniteEpisodeNumber(pillData.cr_latest_episode);
-        const offset = getFiniteEpisodeNumber(pillData.offset);
-        console.log('[Airing Pill Trace]', {
-            stage: 'popup-render',
-            title: pillData.title,
-            seriesId: pillData.series_id,
-            crSeriesId: pillData.cr_series_id || null,
-            crSeasonId: pillData.cr_season_id || null,
-            crSeasonSequence: pillData.cr_season_sequence || null,
-            anilistId: pillData.anilist_id || null,
-            malId: pillData.mal_id || null,
-            mode: newEpisodeAlertSource,
-            watched: getFiniteEpisodeNumber(pillData.eps),
-            total: getFiniteEpisodeNumber(pillData.total_eps),
-            crLatest,
-            offset,
-            normalizedCrLatest: crLatest !== null && offset !== null ? Math.max(0, crLatest - offset) : crLatest,
-            delayed: Boolean(pillData.is_delayed),
-            scheduleNextEpisode: getFiniteEpisodeNumber(pillData.anime_schedule_next_episode),
-            scheduleNextAt: formatDebugUnix(pillData.anime_schedule_next_at),
-            scheduleLatestAiredEpisode: getFiniteEpisodeNumber(pillData.anime_schedule_latest_aired_episode),
-            scheduleLatestAiredAt: formatDebugUnix(pillData.anime_schedule_latest_aired_at),
-            finaleDecision,
-            ribbonRendered: Boolean(finaleRibbonText)
-        });
-    }
     if (finaleRibbonText) {
         pill.classList.add('has-finale-ribbon');
     }
@@ -5036,10 +5009,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
     }
 
-    if (msg.action === "AIRING_PILL_TRACE" && msg.payload) {
-        console.log('[Airing Pill Trace]', msg.payload);
-    }
-
     if (msg.action === "ENTRY_DELETED" && msg.payload && msg.payload.series_id) {
         const pillNode = document.getElementById(`pill-${msg.payload.series_id}`);
         if (pillNode) {
@@ -5251,19 +5220,7 @@ window.watchmarkDebug = {
                 action: 'debug_cr_newly_added_list',
                 limit
             }, (response) => {
-                if (response?.success) {
-                    console.log('[CR Newly Added Debug]', {
-                        requested: response.requested,
-                        returned: response.returned,
-                        titles: (response.items || []).map((item, index) => ({
-                            index: index + 1,
-                            title: item.title,
-                            seasonTitle: item.seasonTitle,
-                            episodeNumber: item.episodeNumber,
-                            episodeTitle: item.episodeTitle
-                        }))
-                    });
-                } else {
+                if (!response?.success) {
                     console.warn('[CR Newly Added Debug] Request failed', response);
                 }
                 resolve(response);
@@ -5276,9 +5233,7 @@ window.watchmarkDebug = {
                 action: 'debug_rebuild_cr_new_episode_tags_from_simulcast',
                 series_ids: Array.isArray(seriesIds) ? seriesIds : []
             }, (response) => {
-                if (response?.success) {
-                    console.log('[CR Simulcast Rebuild Debug]', response);
-                } else {
+                if (!response?.success) {
                     console.warn('[CR Simulcast Rebuild Debug] Request failed', response);
                 }
                 resolve(response);
