@@ -214,7 +214,10 @@ Authorization: Bearer <cr_token>
 ```
 
 `fetchCRSeasonMeta()` uses this to find season episode totals and accumulated
-offsets for combined/absolute numbering.
+offsets for combined/absolute numbering. It should be lazy: stored CR identity
+matches are reused before calling this endpoint. A calculated offset is applied
+only when Crunchyroll numbering is actually absolute or overflows the trusted
+season total; season-local episode numbers are left unchanged.
 
 ### Latest Episode Sources
 
@@ -316,13 +319,14 @@ AniList supplies:
 
 1. Reuses a trusted stored CR identity when possible.
 2. Reuses offset-backed entries.
-3. Generates title queries.
-4. Fetches AniList candidates.
-5. Sorts by title/year/season/format/episode evidence.
-6. Checks ambiguity and episode overflow.
-7. Uses CR season metadata for offset correction.
-8. Splits combined seasons/OVA/specials when necessary.
-9. Returns manual override when confidence is insufficient.
+3. Calls CR season metadata only for new/ambiguous/overflow matching.
+4. Generates title queries.
+5. Fetches AniList candidates.
+6. Sorts by title/year/season/format/episode evidence.
+7. Checks ambiguity and episode overflow.
+8. Uses CR season metadata for offset correction.
+9. Splits combined seasons/OVA/specials when necessary.
+10. Returns manual override when confidence is insufficient.
 
 Do not replace this with a single title search.
 

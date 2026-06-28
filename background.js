@@ -4925,14 +4925,15 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
     let crSeasonMeta = null;
     
     let forceOvaSearch = isSpecial || (seasonTitle && (seasonTitle.toLowerCase().includes("ova") || seasonTitle.toLowerCase().includes("oad")));
+    const ensureCRSeasonMeta = async () => {
+        if (crSeasonMeta || forceOvaSearch || !rawSeriesId || !seasonId) return crSeasonMeta;
+        crSeasonMeta = await fetchCRSeasonMeta(rawSeriesId, seasonId);
+        return crSeasonMeta;
+    };
     const baseSq = sanitizeTitle(rawSeries); 
     const sTitleClean = sanitizeTitle(seasonTitle);
     if (forceOvaSearch && getHiddenSpecialEntryKey(baseUniqueKey)) {
         return { animeData: null, seriesId: `${baseUniqueKey}_OVA`, activeEps: absEps, isSplinter: true, hiddenSpecial: true };
-    }
-
-    if (!forceOvaSearch && rawSeriesId && seasonId) {
-        crSeasonMeta = await fetchCRSeasonMeta(rawSeriesId, seasonId);
     }
 
     if (!forceOvaSearch) {
@@ -4980,6 +4981,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
         }
     } else {
         if (!forceOvaSearch) {
+            await ensureCRSeasonMeta();
             const queries = generateSearchQueries(rawSeries, seasonTitle, seasonNum);
             for (let q of queries) {
                 try { 
@@ -5041,7 +5043,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
 
                         // THE PANIC BUTTON
                         if (isConfused && rawSeriesId && seasonId) {
-                            let crMetaData = crSeasonMeta || await fetchCRSeasonMeta(rawSeriesId, seasonId);
+                            let crMetaData = await ensureCRSeasonMeta();
                             
                             const bestMatchIsAiring = bestMatch && (bestMatch.status === "RELEASING" || bestMatch.status === "Currently Airing" || bestMatch.airing);
                             const totalEpsToUse = bestMatchIsAiring ? null : crMetaData?.total_eps;
@@ -5117,11 +5119,13 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
         });
     }
 
-    if (baseAnimeData && baseAnimeData.offset !== undefined) {
-        activeEps = absEps - baseAnimeData.offset;
-        if (activeEps < 0) activeEps = 0;
-    } else if (!forceOvaSearch && baseAnimeData) {
-        const localCandidate = getSeasonLocalEpisodeCandidate(absEps, relEps, baseAnimeData.total_eps);
+    if (baseAnimeData) {
+        const localCandidate = getSeasonLocalEpisodeCandidate(
+            absEps,
+            relEps,
+            baseAnimeData.total_eps,
+            baseAnimeData.offset !== undefined ? { calculated_offset: baseAnimeData.offset } : null
+        );
         if (localCandidate) {
             activeEps = localCandidate.episode;
             if (Number.isFinite(Number(localCandidate.offset))) {
@@ -5130,7 +5134,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
         }
     }
     if (!forceOvaSearch && baseAnimeData && rawSeriesId && seasonId && seasonNum > 1 && baseAnimeData.total_eps && activeEps > baseAnimeData.total_eps) {
-        const crMetaData = await fetchCRSeasonMeta(rawSeriesId, seasonId);
+        const crMetaData = await ensureCRSeasonMeta();
         const localCandidate = getSeasonLocalEpisodeCandidate(absEps, relEps, baseAnimeData.total_eps, crMetaData);
         if (localCandidate) {
             activeEps = localCandidate.episode;
