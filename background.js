@@ -2192,7 +2192,16 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
 
         const upcomingDelay = getAnimeScheduleUpcomingDelayFromRows(matchedRows, nowUnix);
         const hadStoredDelay = hasStoredAnimeScheduleDelay(entry);
-        let finalePreview = getAnimeScheduleFinalePreviewFromRows(matchedRows, entry, currentNewEpisodeAlertSource, nowUnix);
+
+        const nextExpectedEpisode = (getFiniteEpisodeNumber(entry.anime_schedule_latest_aired_episode) || getFiniteEpisodeNumber(entry.eps) || 0) + 1;
+        const totalEps = getFiniteEpisodeNumber(entry.total_eps);
+        const hasStoredFinaleState = hasStaleAnimeScheduleFinaleTodayState(entry, nowUnix);
+        const isEligibleForFinaleToday = totalEps === null || nextExpectedEpisode >= totalEps || hasStoredFinaleState;
+
+        let finalePreview = null;
+        if (isEligibleForFinaleToday) {
+            finalePreview = getAnimeScheduleFinalePreviewFromRows(matchedRows, entry, currentNewEpisodeAlertSource, nowUnix);
+        }
         const staleFinaleToday = !finalePreview && hasStaleAnimeScheduleFinaleTodayState(entry, nowUnix);
         emitAiringPillTrace('schedule-evaluation', seriesId, entry, {
             now: nowUnix,
@@ -2209,7 +2218,7 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
             } : null,
             staleFinaleStateDetected: staleFinaleToday
         });
-        const needsFinaleFallback = matchedRows.some((row) => (
+        const needsFinaleFallback = isEligibleForFinaleToday && matchedRows.some((row) => (
             isSameLocalCalendarDay(row?.episodeDate, nowUnix)
             && (
                 getFiniteEpisodeNumber(row?.episodeNumber) === null
