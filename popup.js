@@ -664,7 +664,9 @@ let selectedSeasonalId = null;
 let seasonalPlanDrag = null;
 let seasonalSheetOverscroll = 0;
 let seasonalGlowTimeout = null;
-let seasonalGridScrollLock = false;
+let seasonalGridScrollTargetIndex = null;
+let seasonalGridScrollResetTimer = null;
+let seasonalGridLastWheelAt = 0;
 const SEASONAL_PLANNED_IDS_KEY = 'seasonal_planned_ids';
 let seasonalPlannedIds = new Set();
 let seasonalRemovedIds = new Set();
@@ -2640,6 +2642,8 @@ function renderSeasonalLineup(cache) {
         </section>
     `).join('');
 
+    seasonalGridScrollTargetIndex = null;
+    clearTimeout(seasonalGridScrollResetTimer);
     seasonalGrid.querySelectorAll('.seasonal-poster').forEach((img) => attachImageFallback(img, POSTER_PLACEHOLDER_LARGE));
     updateSeasonalCountdowns();
     updateSeasonalDatePill();
@@ -2980,6 +2984,57 @@ function updateSeasonalDatePill() {
     seasonalStage.classList.toggle('has-date', Boolean(seasonalDatePill.innerText));
 }
 
+function getSeasonalGridPages() {
+    return seasonalGrid ? [...seasonalGrid.querySelectorAll('.seasonal-date-group')] : [];
+}
+
+function getSeasonalGridSnapOffset() {
+    if (!seasonalGrid) return 0;
+    const value = parseFloat(getComputedStyle(seasonalGrid).scrollPaddingTop || '0');
+    return Number.isFinite(value) ? value : 0;
+}
+
+function getSeasonalGridPageTop(group) {
+    if (!seasonalGrid || !group) return 0;
+    return Math.max(0, group.offsetTop - getSeasonalGridSnapOffset());
+}
+
+function getCurrentSeasonalGridPageIndex() {
+    const pages = getSeasonalGridPages();
+    if (!seasonalGrid || pages.length === 0) return -1;
+    const currentTop = seasonalGrid.scrollTop;
+    let bestIndex = 0;
+    let bestDistance = Infinity;
+    pages.forEach((page, index) => {
+        const distance = Math.abs(getSeasonalGridPageTop(page) - currentTop);
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            bestIndex = index;
+        }
+    });
+    return bestIndex;
+}
+
+function scrollSeasonalGridPage(direction) {
+    if (!seasonalGrid || seasonalStage?.classList.contains('detail-open')) return false;
+    const pages = getSeasonalGridPages();
+    if (pages.length === 0) return false;
+
+    const baseIndex = seasonalGridScrollTargetIndex !== null
+        ? seasonalGridScrollTargetIndex
+        : getCurrentSeasonalGridPageIndex();
+    const nextIndex = Math.max(0, Math.min(pages.length - 1, baseIndex + direction));
+    seasonalGridScrollTargetIndex = nextIndex;
+    seasonalGrid.scrollTo({ top: getSeasonalGridPageTop(pages[nextIndex]), behavior: 'smooth' });
+    requestAnimationFrame(updateSeasonalDatePill);
+    clearTimeout(seasonalGridScrollResetTimer);
+    seasonalGridScrollResetTimer = setTimeout(() => {
+        seasonalGridScrollTargetIndex = null;
+        updateSeasonalDatePill();
+    }, 360);
+    return nextIndex !== baseIndex;
+}
+
 function startSeasonalCountdowns() {
     if (seasonalCountdownTimer) clearInterval(seasonalCountdownTimer);
     seasonalCountdownTimer = setInterval(updateSeasonalCountdowns, 1000);
@@ -3156,16 +3211,22 @@ seasonalGrid?.addEventListener('wheel', (event) => {
     if (seasonalStage?.classList.contains('detail-open')) return;
     if (Math.abs(event.deltaY) < 8) return;
     event.preventDefault();
-    if (seasonalGridScrollLock) return;
-    seasonalGridScrollLock = true;
+    const now = Date.now();
+    if (now - seasonalGridLastWheelAt < 130) return;
+    seasonalGridLastWheelAt = now;
     const direction = event.deltaY > 0 ? 1 : -1;
-    seasonalGrid.scrollBy({
-        top: direction * Math.max(260, seasonalGrid.clientHeight * 0.86),
-        behavior: 'smooth'
-    });
-    setTimeout(updateSeasonalDatePill, 430);
-    setTimeout(() => { seasonalGridScrollLock = false; }, 420);
+    scrollSeasonalGridPage(direction);
 }, { passive: false });
+document.addEventListener('keydown', (event) => {
+    if (!screenSeasonal?.classList.contains('active')) return;
+    if (seasonalStage?.classList.contains('detail-open')) return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    if (target && target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'PageDown' && event.key !== 'PageUp') return;
+    event.preventDefault();
+    scrollSeasonalGridPage(event.key === 'ArrowDown' || event.key === 'PageDown' ? 1 : -1);
+}, { capture: true });
 seasonalFocus?.addEventListener('click', (event) => {
     if (!event.target.closest('.seasonal-sheet')) {
         closeSeasonalFocus();
