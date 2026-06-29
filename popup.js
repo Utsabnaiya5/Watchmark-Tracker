@@ -667,6 +667,7 @@ let seasonalGlowTimeout = null;
 let seasonalGridScrollTargetIndex = null;
 let seasonalGridScrollResetTimer = null;
 let seasonalGridLastWheelAt = 0;
+let seasonalGridKeyScrollLocked = false;
 const SEASONAL_PLANNED_IDS_KEY = 'seasonal_planned_ids';
 let seasonalPlannedIds = new Set();
 let seasonalRemovedIds = new Set();
@@ -2643,6 +2644,7 @@ function renderSeasonalLineup(cache) {
     `).join('');
 
     seasonalGridScrollTargetIndex = null;
+    seasonalGridKeyScrollLocked = false;
     clearTimeout(seasonalGridScrollResetTimer);
     seasonalGrid.querySelectorAll('.seasonal-poster').forEach((img) => attachImageFallback(img, POSTER_PLACEHOLDER_LARGE));
     updateSeasonalCountdowns();
@@ -3015,24 +3017,30 @@ function getCurrentSeasonalGridPageIndex() {
     return bestIndex;
 }
 
-function scrollSeasonalGridPage(direction) {
+function scrollSeasonalGridPage(direction, options = {}) {
     if (!seasonalGrid || seasonalStage?.classList.contains('detail-open')) return false;
     const pages = getSeasonalGridPages();
     if (pages.length === 0) return false;
+    if (options.lockKeyboard && seasonalGridKeyScrollLocked) return false;
 
-    const baseIndex = seasonalGridScrollTargetIndex !== null
-        ? seasonalGridScrollTargetIndex
-        : getCurrentSeasonalGridPageIndex();
+    const baseIndex = options.lockKeyboard
+        ? getCurrentSeasonalGridPageIndex()
+        : (seasonalGridScrollTargetIndex !== null
+            ? seasonalGridScrollTargetIndex
+            : getCurrentSeasonalGridPageIndex());
     const nextIndex = Math.max(0, Math.min(pages.length - 1, baseIndex + direction));
+    if (nextIndex === baseIndex) return false;
+    if (options.lockKeyboard) seasonalGridKeyScrollLocked = true;
     seasonalGridScrollTargetIndex = nextIndex;
     seasonalGrid.scrollTo({ top: getSeasonalGridPageTop(pages[nextIndex]), behavior: 'smooth' });
     requestAnimationFrame(updateSeasonalDatePill);
     clearTimeout(seasonalGridScrollResetTimer);
     seasonalGridScrollResetTimer = setTimeout(() => {
         seasonalGridScrollTargetIndex = null;
+        seasonalGridKeyScrollLocked = false;
         updateSeasonalDatePill();
     }, 360);
-    return nextIndex !== baseIndex;
+    return true;
 }
 
 function startSeasonalCountdowns() {
@@ -3225,7 +3233,7 @@ document.addEventListener('keydown', (event) => {
     if (target && target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'PageDown' && event.key !== 'PageUp') return;
     event.preventDefault();
-    scrollSeasonalGridPage(event.key === 'ArrowDown' || event.key === 'PageDown' ? 1 : -1);
+    scrollSeasonalGridPage(event.key === 'ArrowDown' || event.key === 'PageDown' ? 1 : -1, { lockKeyboard: true });
 }, { capture: true });
 seasonalFocus?.addEventListener('click', (event) => {
     if (!event.target.closest('.seasonal-sheet')) {
