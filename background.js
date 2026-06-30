@@ -8320,6 +8320,34 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
+    if (request.action === "fetch_anime_schedule_release_times") {
+        const route = String(request.route || "").trim().toLowerCase();
+        if (!/^[a-z0-9-]{1,120}$/.test(route)) {
+            sendResponse({ success: false, error: "Invalid AnimeSchedule route." });
+            return true;
+        }
+
+        const cacheKey = `${route}:${ANIME_SCHEDULE_TIMEZONE}`;
+        const cached = animeScheduleReleaseTimeCache.get(cacheKey);
+        if (cached && Date.now() - cached.fetchedAt < ANIME_SCHEDULE_TIMETABLE_CACHE_MS) {
+            sendResponse({ success: true, route, releaseTimes: cached.releaseTimes || [] });
+            return true;
+        }
+
+        callCloudFunction("anime-schedule", {
+            action: "release_time",
+            route,
+            tz: ANIME_SCHEDULE_TIMEZONE
+        })
+            .then((result) => {
+                const releaseTimes = Array.isArray(result.releaseTimes) ? result.releaseTimes : [];
+                animeScheduleReleaseTimeCache.set(cacheKey, { fetchedAt: Date.now(), releaseTimes });
+                sendResponse({ success: true, route, releaseTimes });
+            })
+            .catch((error) => sendResponse({ success: false, error: error?.message || "Release times unavailable." }));
+        return true;
+    }
+
     if (request.action === "seasonal_remove_plan_to_watch") {
         const anilistId = Number(request.anilist_id);
         const malId = Number(request.mal_id);

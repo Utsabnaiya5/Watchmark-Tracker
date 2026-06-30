@@ -2684,10 +2684,27 @@ async function fetchAnimeScheduleSeasonalInfo(media) {
         const payload = await response.json();
         const anime = Array.isArray(payload?.anime) ? payload.anime[0] : (Array.isArray(payload) ? payload[0] : payload);
         if (!anime || typeof anime !== 'object') return null;
-        return anime;
+        const route = String(anime.route || '').trim();
+        const releaseTimes = route ? await fetchAnimeScheduleSeasonalReleaseTimes(route) : [];
+        return { ...anime, releaseTimes };
     } catch (error) {
         return null;
     }
+}
+
+function fetchAnimeScheduleSeasonalReleaseTimes(route) {
+    return new Promise((resolve) => {
+        chrome.runtime.sendMessage({
+            action: 'fetch_anime_schedule_release_times',
+            route
+        }, (response) => {
+            if (chrome.runtime.lastError || !response?.success || !Array.isArray(response.releaseTimes)) {
+                resolve([]);
+                return;
+            }
+            resolve(response.releaseTimes);
+        });
+    });
 }
 
 function getAnimeScheduleStreamPlatforms(anime) {
@@ -2711,6 +2728,28 @@ function formatScheduleTimeFromAnimeSchedule(value, fallbackDate = null) {
     const date = new Date(parsed);
     const baseDate = fallbackDate ? new Date(fallbackDate * 1000) : date;
     return `${baseDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+function getSeasonalReleaseTimeRow(scheduleAnime, airType) {
+    const rows = Array.isArray(scheduleAnime?.releaseTimes) ? scheduleAnime.releaseTimes : [];
+    return rows.find((row) => {
+        const rowType = String(row?.airType || '').toLowerCase();
+        const parsed = Date.parse(row?.episodeDate);
+        return rowType === airType && Number.isFinite(parsed) && parsed > 0 && !String(row?.episodeDate || '').startsWith('0001-');
+    }) || null;
+}
+
+function getSeasonalScheduleTime(scheduleAnime, media, airType) {
+    const releaseRow = getSeasonalReleaseTimeRow(scheduleAnime, airType);
+    if (releaseRow) return formatScheduleTimeFromAnimeSchedule(releaseRow.episodeDate);
+
+    if (airType === 'raw') {
+        const rawTime = formatScheduleTimeFromAnimeSchedule(scheduleAnime?.jpnTime, media.startTimestamp);
+        if (rawTime !== 'TBA') return rawTime;
+        return formatSeasonalDate(media.nextAiringEpisode?.airingAt || media.startTimestamp);
+    }
+
+    return 'Not confirmed';
 }
 
 function getSeasonalPlanKey(mediaId) {
@@ -2795,11 +2834,9 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
     const platformRows = streamPlatforms.length > 0
         ? streamPlatforms.map((platform) => renderPlatformIcon(platform, true)).join('')
         : renderPlatformIcon({ key: 'default', short: '?', name: 'Streaming TBA' }, true);
-    const jpTime = scheduleAnime
-        ? formatScheduleTimeFromAnimeSchedule(scheduleAnime.jpnTime, media.startTimestamp)
-        : formatSeasonalDate(media.nextAiringEpisode?.airingAt || media.startTimestamp);
-    const subTime = scheduleAnime ? formatScheduleTimeFromAnimeSchedule(scheduleAnime.subTime, media.startTimestamp) : 'TBA';
-    const dubTime = scheduleAnime ? formatScheduleTimeFromAnimeSchedule(scheduleAnime.dubTime, media.startTimestamp) : 'TBA';
+    const jpTime = getSeasonalScheduleTime(scheduleAnime, media, 'raw');
+    const subTime = getSeasonalScheduleTime(scheduleAnime, media, 'sub');
+    const dubTime = getSeasonalScheduleTime(scheduleAnime, media, 'dub');
     const premier = scheduleAnime?.premier && !String(scheduleAnime.premier).startsWith('0001-')
         ? formatSeasonalDate(Date.parse(scheduleAnime.premier) / 1000)
         : formatSeasonalDate(media.startTimestamp);
