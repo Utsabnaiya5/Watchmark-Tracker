@@ -2202,10 +2202,12 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
         const upcomingDelay = getAnimeScheduleUpcomingDelayFromRows(matchedRows, nowUnix);
         const hadStoredDelay = hasStoredAnimeScheduleDelay(entry);
 
-        const nextExpectedEpisode = (getFiniteEpisodeNumber(entry.anime_schedule_latest_aired_episode) || getFiniteEpisodeNumber(entry.eps) || 0) + 1;
         const totalEps = getFiniteEpisodeNumber(entry.total_eps);
         const hasStoredFinaleState = hasStaleAnimeScheduleFinaleTodayState(entry, nowUnix);
-        const isEligibleForFinaleToday = totalEps === null || nextExpectedEpisode >= totalEps || hasStoredFinaleState;
+        const isEligibleForFinaleToday = totalEps === null || hasStoredFinaleState || matchedRows.some((row) => {
+            const epNum = getFiniteEpisodeNumber(row?.episodeNumber);
+            return epNum === null || epNum === totalEps;
+        });
 
         let finalePreview = null;
         if (isEligibleForFinaleToday) {
