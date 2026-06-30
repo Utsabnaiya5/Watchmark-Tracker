@@ -5517,6 +5517,8 @@ async function fetchManualMediaDetails(malId, anilistId) {
 }
 
 function isAiringEntry(entry) {
+    if (entry && entry.airing === false) return false;
+
     const total = getFiniteEpisodeNumber(entry?.total_eps);
     const available = getLocalAvailableEpisode(entry);
     const latestCr = getLocalCrunchyrollEpisode(entry);
