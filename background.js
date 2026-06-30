@@ -1667,9 +1667,13 @@ function finalizeCompletedReleaseState(entry) {
         return false;
     }
 
+    const isFinishedAiringSource = isActuallyFinishedStatus(statusSource)
+        || (String(entry.anime_schedule_status || '').toLowerCase() === 'finished'
+            && (!expectedCompletionAt || isPastReleaseBuffer(expectedCompletionAt, nowUnix)));
+
     const releaseFinished = currentNewEpisodeAlertSource === 'crunchyroll'
         ? allEpisodesKnownReleased
-        : (isActuallyFinishedStatus(statusSource) || allEpisodesKnownReleased);
+        : (isFinishedAiringSource || allEpisodesKnownReleased);
     if (releaseFinished) {
         if (wasTrackedAsAiring && expectedCompletionAt && isPastReleaseBuffer(expectedCompletionAt, nowUnix)) {
             updateRecentlyFinishedAiringState(entry, expectedCompletionAt, nowUnix);
@@ -2187,6 +2191,11 @@ async function precheckAnimeScheduleDelaysForSync(memory, queuedTasks = [], acti
                 delayDetected: false,
                 reason: 'no_anime_schedule_timetable_match'
             });
+            if (identityAnime && String(identityAnime.status || '').toLowerCase() === 'finished') {
+                entry.anime_schedule_status = 'Finished';
+                finalizeCompletedReleaseState(entry);
+                return { isChecked: true, isUpdated: true };
+            }
             return null;
         }
 
