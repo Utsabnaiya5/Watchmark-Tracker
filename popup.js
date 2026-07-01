@@ -2462,7 +2462,8 @@ const SEASONAL_PLATFORM_META = [
     { key: 'apple-tv', match: /apple tv|appletv/i, icon: 'icons/apple-tv.svg', short: 'AT', name: 'Apple TV' },
     { key: 'tubi', match: /tubi/i, icon: 'icons/icons8-tubi.svg', short: 'TB', name: 'Tubi' },
     { key: 'peacock', match: /peacock/i, icon: 'icons/peacock-seeklogo.png', short: 'PK', name: 'Peacock' },
-    { key: 'max', match: /\bmax\b|hbo max/i, icon: 'icons/HBO_Max_(2025).svg', short: 'MX', name: 'Max' }
+    { key: 'max', match: /\bmax\b|hbo max/i, icon: 'icons/HBO_Max_(2025).svg', short: 'MX', name: 'Max' },
+    { key: 'iqiyi', match: /iqiyi|iq\.com/i, icon: 'icons/IQ.svg', short: 'IQ', name: 'iQIYI' }
 ];
 
 function getPlatformMeta(value) {
@@ -2635,6 +2636,8 @@ function renderSeasonalLineup(cache) {
                     } else if (platform.key === 'netflix') {
                         iconUrl = 'icons/netflix-logo-icon.svg';
                         platformKey = 'netflix-short';
+                    } else if (platform.key === 'iqiyi') {
+                        platformKey = 'iqiyi-short';
                     }
                 } else {
                     if (platform.key === 'crunchyroll') {
