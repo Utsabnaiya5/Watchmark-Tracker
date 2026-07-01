@@ -2857,8 +2857,23 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
         ...(getAnimeScheduleStreamPlatforms(scheduleAnime) || []),
         ...(media.streamingPlatforms || [])
     ].filter((platform, index, list) => list.findIndex((item) => item.key === platform.key) === index);
-    const platformRows = streamPlatforms.length > 0
-        ? streamPlatforms.map((platform) => renderPlatformIcon(platform, true)).join('')
+    const modalPlatforms = streamPlatforms.map((platform) => {
+        let iconUrl = platform.icon;
+        let platformKey = platform.key;
+        if (platform.key === 'crunchyroll' || platform.key === 'crunchyroll-short') {
+            iconUrl = 'icons/Crunchyroll-Logo.wine.svg';
+            platformKey = 'crunchyroll';
+        } else if (platform.key === 'netflix' || platform.key === 'netflix-short') {
+            iconUrl = 'icons/netflix long.svg';
+            platformKey = 'netflix';
+        } else if (platform.key === 'iqiyi' || platform.key === 'iqiyi-short') {
+            iconUrl = 'icons/IQ.svg';
+            platformKey = 'iqiyi';
+        }
+        return { ...platform, icon: iconUrl, key: platformKey };
+    });
+    const platformRows = modalPlatforms.length > 0
+        ? modalPlatforms.map((platform) => renderPlatformIcon(platform, true)).join('')
         : renderPlatformIcon({ key: 'default', short: '?', name: 'Streaming TBA' }, true);
     const jpTime = getSeasonalScheduleTime(scheduleAnime, media, 'raw');
     const subTime = getSeasonalScheduleTime(scheduleAnime, media, 'sub');
