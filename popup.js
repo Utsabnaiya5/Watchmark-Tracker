@@ -2623,8 +2623,31 @@ function renderSeasonalLineup(cache) {
         const title = media.title?.english || media.title?.romaji || 'Untitled';
         const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
         const platforms = media.streamingPlatforms || [];
+        const useShort = platforms.length > 1;
         const platformIcons = platforms.length > 0
-            ? platforms.map((platform) => renderPlatformIcon(platform)).join('')
+            ? platforms.map((platform) => {
+                let iconUrl = platform.icon;
+                let platformKey = platform.key;
+                if (useShort) {
+                    if (platform.key === 'crunchyroll') {
+                        iconUrl = 'icons/crunchyroll short.svg';
+                        platformKey = 'crunchyroll-short';
+                    } else if (platform.key === 'netflix') {
+                        iconUrl = 'icons/netflix-logo-icon.svg';
+                        platformKey = 'netflix-short';
+                    }
+                } else {
+                    if (platform.key === 'crunchyroll') {
+                        iconUrl = 'icons/Crunchyroll-Logo.wine.svg';
+                        platformKey = 'crunchyroll';
+                    } else if (platform.key === 'netflix') {
+                        iconUrl = 'icons/netflix long.svg';
+                        platformKey = 'netflix';
+                    }
+                }
+                const customPlatform = { ...platform, icon: iconUrl, key: platformKey };
+                return renderPlatformIcon(customPlatform);
+            }).join('')
             : '<span class="seasonal-platform-icon seasonal-platform-default" title="Streaming TBA">?</span>';
         return `
             <article class="seasonal-card" data-seasonal-id="${media.id}">
