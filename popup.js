@@ -668,8 +668,6 @@ let seasonalGridScrollTargetIndex = null;
 let seasonalGridScrollResetTimer = null;
 let seasonalGridLastWheelAt = 0;
 let seasonalGridKeyScrollLocked = false;
-let seasonalVisibleCount = 20;
-const SEASONAL_BATCH_SIZE = 20;
 const SEASONAL_PLANNED_IDS_KEY = 'seasonal_planned_ids';
 let seasonalPlannedIds = new Set();
 let seasonalRemovedIds = new Set();
@@ -2404,17 +2402,6 @@ function getMediaStartTimestamp(media) {
     return Math.floor(new Date(date.year, date.month - 1, date.day, 0, 0, 0).getTime() / 1000);
 }
 
-function isSeasonalMediaUpcoming(media, nowMs = Date.now()) {
-    const airingAt = Number(media?.nextAiringEpisode?.airingAt);
-    if (Number.isFinite(airingAt) && airingAt > 0) return airingAt * 1000 >= nowMs;
-
-    const date = media?.startDate || {};
-    if (!date.year || !date.month || !date.day) return true;
-    const startOfDay = new Date(date.year, date.month - 1, date.day, 0, 0, 0).getTime();
-    const todayStart = new Date(new Date(nowMs).getFullYear(), new Date(nowMs).getMonth(), new Date(nowMs).getDate(), 0, 0, 0).getTime();
-    return startOfDay >= todayStart;
-}
-
 function formatSeasonalDate(value) {
     const seconds = Number(value);
     if (!Number.isFinite(seconds) || seconds <= 0) return 'Date TBA';
@@ -2553,7 +2540,7 @@ async function fetchSeasonalLineup(force = false) {
     const query = `query ($season: MediaSeason!, $year: Int!, $page: Int!) {
         Page(page: $page, perPage: 50) {
             pageInfo { hasNextPage }
-            media(type: ANIME, season: $season, seasonYear: $year, sort: START_DATE) {
+            media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC) {
                 id
                 idMal
                 title { romaji english }
@@ -2562,6 +2549,7 @@ async function fetchSeasonalLineup(force = false) {
                 status
                 episodes
                 genres
+                popularity
                 startDate { year month day }
                 coverImage { large extraLarge color }
                 bannerImage
@@ -2574,7 +2562,7 @@ async function fetchSeasonalLineup(force = false) {
     }`;
 
     const mediaPages = [];
-    for (let page = 1; ; page += 1) {
+    for (let page = 1; page <= 4; page += 1) {
         const response = await fetch('https://graphql.anilist.co', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -2606,26 +2594,20 @@ async function fetchSeasonalLineup(force = false) {
             streamingPlatforms: getSeasonalStreamingPlatforms(media)
         }))
         .filter((media) => ['TV', 'TV_SHORT', 'ONA'].includes(String(media.format || '').toUpperCase()))
-        .filter((media) => isSeasonalMediaUpcoming(media, now))
         .sort((a, b) => {
             const aTime = a.startTimestamp || Number.MAX_SAFE_INTEGER;
             const bTime = b.startTimestamp || Number.MAX_SAFE_INTEGER;
-            const aTitle = a.title?.english || a.title?.romaji || '';
-            const bTitle = b.title?.english || b.title?.romaji || '';
-            return aTime - bTime || aTitle.localeCompare(bTitle);
+            return aTime - bTime || (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
         });
 
     seasonalLineupCache = { key: cacheKey, target, items, fetchedAt: now };
     return seasonalLineupCache;
 }
 
-function renderSeasonalLineup(cache, options = {}) {
+function renderSeasonalLineup(cache) {
     if (!seasonalGrid || !cache) return;
     seasonalTitle.innerText = `${cache.target.label} ${cache.target.year} Lineup`;
-    const visibleItems = cache.items.slice(0, Math.max(SEASONAL_BATCH_SIZE, seasonalVisibleCount));
-    seasonalSubtitle.innerText = visibleItems.length < cache.items.length
-        ? `${visibleItems.length} of ${cache.items.length} upcoming TV and ONA titles`
-        : `${cache.items.length} upcoming TV and ONA titles`;
+    seasonalSubtitle.innerText = `${cache.items.length} upcoming TV and ONA titles`;
     btnSeasonalLineup.innerText = `${cache.target.label} ${cache.target.year} Lineup`;
 
     if (cache.items.length === 0) {
@@ -2634,7 +2616,7 @@ function renderSeasonalLineup(cache, options = {}) {
     }
 
     const groups = [];
-    visibleItems.forEach((media) => {
+    cache.items.forEach((media) => {
         const dateLabel = formatSeasonalGroupDate(media.startTimestamp);
         let group = groups[groups.length - 1];
         if (!group || group.dateLabel !== dateLabel) {
@@ -2657,7 +2639,6 @@ function renderSeasonalLineup(cache, options = {}) {
         return chunks;
     });
 
-    const previousScrollTop = options.preserveScroll ? seasonalGrid.scrollTop : 0;
     seasonalGrid.innerHTML = pages.map((group) => `
         <section class="seasonal-date-group" data-date-label="${escapeHtml(group.dateLabel)}">
             <div class="seasonal-date-row">${escapeHtml(group.dateLabel)}</div>
@@ -2714,23 +2695,10 @@ function renderSeasonalLineup(cache, options = {}) {
     seasonalGridScrollTargetIndex = null;
     seasonalGridKeyScrollLocked = false;
     clearTimeout(seasonalGridScrollResetTimer);
-    if (options.preserveScroll) seasonalGrid.scrollTop = previousScrollTop;
     seasonalGrid.querySelectorAll('.seasonal-poster').forEach((img) => attachImageFallback(img, POSTER_PLACEHOLDER_LARGE));
     updateSeasonalCountdowns();
     updateSeasonalDatePill();
     if (!selectedSeasonalId) closeSeasonalFocus();
-}
-
-function loadMoreSeasonalLineupIfNeeded(force = false) {
-    if (!seasonalGrid || !seasonalLineupCache?.items?.length) return false;
-    if (seasonalVisibleCount >= seasonalLineupCache.items.length) return false;
-
-    const nearLoadedEnd = seasonalGrid.scrollTop + seasonalGrid.clientHeight >= seasonalGrid.scrollHeight - (seasonalGrid.clientHeight * 1.25);
-    if (!force && !nearLoadedEnd) return false;
-
-    seasonalVisibleCount = Math.min(seasonalVisibleCount + SEASONAL_BATCH_SIZE, seasonalLineupCache.items.length);
-    renderSeasonalLineup(seasonalLineupCache, { preserveScroll: true });
-    return true;
 }
 
 function closeSeasonalFocus() {
@@ -3152,7 +3120,7 @@ function getCurrentSeasonalGridPageIndex() {
 
 function scrollSeasonalGridPage(direction, options = {}) {
     if (!seasonalGrid || seasonalStage?.classList.contains('detail-open')) return false;
-    let pages = getSeasonalGridPages();
+    const pages = getSeasonalGridPages();
     if (pages.length === 0) return false;
     if (options.lockKeyboard && seasonalGridKeyScrollLocked) return false;
 
@@ -3161,11 +3129,6 @@ function scrollSeasonalGridPage(direction, options = {}) {
         : (seasonalGridScrollTargetIndex !== null
             ? seasonalGridScrollTargetIndex
             : getCurrentSeasonalGridPageIndex());
-
-    if (direction > 0 && baseIndex >= pages.length - 1 && loadMoreSeasonalLineupIfNeeded(true)) {
-        pages = getSeasonalGridPages();
-    }
-
     const nextIndex = Math.max(0, Math.min(pages.length - 1, baseIndex + direction));
     if (nextIndex === baseIndex) return false;
     if (options.lockKeyboard) seasonalGridKeyScrollLocked = true;
@@ -3263,7 +3226,6 @@ async function showSeasonalLineup(options = {}) {
     btnSeasonalLineup.innerText = `${target.label} ${target.year} Lineup`;
     try {
         const cache = await fetchSeasonalLineup(Boolean(options.force));
-        seasonalVisibleCount = SEASONAL_BATCH_SIZE;
         renderSeasonalLineup(cache);
     } catch (error) {
         seasonalSubtitle.innerText = 'Lineup unavailable';
@@ -3352,7 +3314,6 @@ seasonalGrid?.addEventListener('click', (event) => {
     openSeasonalFocus(card.dataset.seasonalId);
 });
 seasonalGrid?.addEventListener('scroll', () => {
-    loadMoreSeasonalLineupIfNeeded();
     requestAnimationFrame(updateSeasonalDatePill);
 });
 seasonalGrid?.addEventListener('wheel', (event) => {
