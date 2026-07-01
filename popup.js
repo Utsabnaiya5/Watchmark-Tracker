@@ -2537,8 +2537,9 @@ async function fetchSeasonalLineup(force = false) {
         return seasonalLineupCache;
     }
 
-    const query = `query ($season: MediaSeason!, $year: Int!) {
-        Page(page: 1, perPage: 50) {
+    const query = `query ($season: MediaSeason!, $year: Int!, $page: Int!) {
+        Page(page: $page, perPage: 50) {
+            pageInfo { hasNextPage }
             media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC) {
                 id
                 idMal
@@ -2560,19 +2561,32 @@ async function fetchSeasonalLineup(force = false) {
         }
     }`;
 
-    const response = await fetch('https://graphql.anilist.co', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ query, variables: { season: target.season, year: target.year } })
-    });
-    if (!response.ok) throw new Error(`AniList lineup request failed (${response.status}).`);
-    const payload = await response.json();
-    if (Array.isArray(payload.errors) && payload.errors.length > 0) {
-        throw new Error(payload.errors.map((error) => error.message).join(' | '));
+    const mediaPages = [];
+    for (let page = 1; page <= 4; page += 1) {
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ query, variables: { season: target.season, year: target.year, page } })
+        });
+        if (!response.ok) throw new Error(`AniList lineup request failed (${response.status}).`);
+        const payload = await response.json();
+        if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+            throw new Error(payload.errors.map((error) => error.message).join(' | '));
+        }
+
+        mediaPages.push(...(payload.data?.Page?.media || []));
+        if (!payload.data?.Page?.pageInfo?.hasNextPage) break;
     }
 
     const now = Date.now();
-    const items = (payload.data?.Page?.media || [])
+    const seenMediaIds = new Set();
+    const items = mediaPages
+        .filter((media) => {
+            const key = String(media?.id || '');
+            if (!key || seenMediaIds.has(key)) return false;
+            seenMediaIds.add(key);
+            return true;
+        })
         .map((media) => ({
             ...media,
             startTimestamp: getMediaStartTimestamp(media),
