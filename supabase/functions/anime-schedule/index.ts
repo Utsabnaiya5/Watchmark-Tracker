@@ -57,7 +57,7 @@ function decodeHtml(value: string) {
 }
 
 function parseReleaseTime(html: string, airType: string) {
-  const blockMatch = html.match(new RegExp(`<div[^>]*class="[^"]*release-time-wrapper-${airType}[^"]*"[^>]*>[\\s\\S]*?<\\/div>`, "i"));
+  const blockMatch = html.match(new RegExp(`<div[^>]*class="[^"]*release-time-wrapper-${airType === "sub" ? "subs" : airType}[^"]*"[^>]*>[\\s\\S]*?<\\/div>`, "i"));
   if (!blockMatch) return null;
 
   const block = blockMatch[0];
