@@ -917,7 +917,7 @@
         .seasonal-platform-netflix, .seasonal-platform-youtube, .seasonal-platform-apple-tv, .seasonal-platform-bilibili, .seasonal-platform-tubi, .seasonal-platform-peacock { width: 24px; flex-basis: 24px; }
         .seasonal-platform-hidive, .seasonal-platform-hulu, .seasonal-platform-prime { background: #ffffff; border-radius: 6px; padding: 2px; }
         .seasonal-platform-default { border-radius: 999px; background: rgba(255,255,255,0.12); }
-        .seasonal-platform-apple-tv img, .seasonal-platform-bilibili img, .seasonal-platform-max img { filter: brightness(0) invert(1); }
+        [data-theme="dark"] .seasonal-platform-apple-tv img, [data-theme="dark"] .seasonal-platform-bilibili img, [data-theme="dark"] .seasonal-platform-max img { filter: brightness(0) invert(1); }
         .seasonal-focus { position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,0.24); opacity: 0; pointer-events: none; transition: opacity 0.24s ease; }
         .seasonal-stage.detail-open .seasonal-focus { opacity: 1; pointer-events: auto; }
         .seasonal-sheet { position: absolute; left: 10px; right: 10px; bottom: 10px; height: calc(100% - 20px); display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; border: 1px solid rgba(244,117,33,0.5); border-radius: 14px; background: rgba(18,19,24,0.985); box-shadow: 0 -18px 45px rgba(0,0,0,0.58), 0 0 0 1px rgba(255,255,255,0.04) inset; overflow: hidden; transform: translateY(112%); will-change: transform; transition: transform 0.46s cubic-bezier(0.16, 1, 0.3, 1); }
