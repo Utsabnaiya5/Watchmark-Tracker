@@ -911,11 +911,11 @@
         .seasonal-platforms { display: flex; gap: 5px; align-items: center; justify-content: center; min-height: 22px; overflow: hidden; }
         .seasonal-platform-icon { width: 24px; height: 22px; border-radius: 0; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; color: var(--text-main); font-size: 8px; font-weight: 950; line-height: 1; border: 0; background: transparent; box-shadow: none; overflow: visible; padding: 0; box-sizing: border-box; }
         .seasonal-platform-icon img, .seasonal-platform-icon svg { width: 100%; height: 100%; display: block; object-fit: contain; }
-        .seasonal-platform-crunchyroll, .seasonal-platform-prime, .seasonal-platform-disney, .seasonal-platform-hidive, .seasonal-platform-hulu, .seasonal-platform-abema, .seasonal-platform-max, .seasonal-platform-iqiyi { width: 38px; flex-basis: 38px; }
+        .seasonal-platform-crunchyroll, .seasonal-platform-prime, .seasonal-platform-disney, .seasonal-platform-hulu, .seasonal-platform-abema, .seasonal-platform-max, .seasonal-platform-iqiyi { width: 38px; flex-basis: 38px; }
         .seasonal-platforms > .seasonal-platform-crunchyroll { width: 68px; height: 34px; flex-basis: 68px; }
         .seasonal-platforms > .seasonal-platform-crunchyroll img { transform: scale(1.28); transform-origin: center; }
-        .seasonal-platform-netflix, .seasonal-platform-youtube, .seasonal-platform-apple-tv, .seasonal-platform-bilibili, .seasonal-platform-tubi, .seasonal-platform-peacock { width: 24px; flex-basis: 24px; }
-        .seasonal-platform-hidive, .seasonal-platform-hulu, .seasonal-platform-prime { background: #ffffff; border-radius: 6px; padding: 2px; }
+        .seasonal-platform-netflix, .seasonal-platform-youtube, .seasonal-platform-apple-tv, .seasonal-platform-bilibili, .seasonal-platform-tubi, .seasonal-platform-peacock, .seasonal-platform-hidive { width: 24px; flex-basis: 24px; }
+        .seasonal-platform-hulu, .seasonal-platform-prime { background: #ffffff; border-radius: 6px; padding: 2px; }
         .seasonal-platform-default { border-radius: 999px; background: rgba(255,255,255,0.12); }
         :root { --hidive-hi-color: #000000; }
         [data-theme="dark"] { --hidive-hi-color: #ffffff; }
@@ -949,6 +949,7 @@
         .seasonal-platform-row { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; }
         .seasonal-platform-row .seasonal-platform-icon { height: 20px; display: flex; align-items: center; justify-content: center; }
         .seasonal-platform-row .seasonal-platform-icon img { height: 100%; width: 100%; object-fit: contain; transform: none !important; }
+        .seasonal-platform-row .seasonal-platform-icon svg { width: 100%; height: 100%; display: block; }
 
         .seasonal-platform-row .seasonal-platform-crunchyroll { width: 105px; height: 28px; flex-basis: 105px; }
         .seasonal-platform-row .seasonal-platform-iqiyi { width: 58px; flex-basis: 58px; }
@@ -956,13 +957,13 @@
         .seasonal-platform-row .seasonal-platform-prime { width: 58px; flex-basis: 58px; }
         .seasonal-platform-row .seasonal-platform-disney { width: 54px; flex-basis: 54px; }
         .seasonal-platform-row .seasonal-platform-hulu { width: 42px; flex-basis: 42px; }
-        .seasonal-platform-row .seasonal-platform-hidive { width: 42px; flex-basis: 42px; }
         .seasonal-platform-row .seasonal-platform-apple-tv { width: 42px; flex-basis: 42px; }
         .seasonal-platform-row .seasonal-platform-max { width: 38px; flex-basis: 38px; }
         .seasonal-platform-row .seasonal-platform-tubi { width: 38px; flex-basis: 38px; }
         .seasonal-platform-row .seasonal-platform-peacock { width: 28px; flex-basis: 28px; }
         .seasonal-platform-row .seasonal-platform-youtube { width: 22px; flex-basis: 22px; }
-        .seasonal-platform-row .seasonal-platform-bilibili { width: 20px; flex-basis: 20px; }
+        .seasonal-platform-row .seasonal-platform-bilibili,
+        .seasonal-platform-row .seasonal-platform-hidive { width: 20px; flex-basis: 20px; }
         .seasonal-description { font-size: 11px; line-height: 1.45; color: var(--text-muted); overflow: visible; padding-right: 4px; white-space: pre-line; }
         .seasonal-plan-slider { --slide-knob-x: 0px; margin-top: auto; width: 100%; min-height: 56px; border: 1px solid rgba(244,117,33,0.62); background: linear-gradient(90deg, rgba(244,117,33,0.18), rgba(244,117,33,0.06)); color: #ffffff; border-radius: 999px; padding: 5px; cursor: grab; position: relative; overflow: hidden; display: flex; align-items: center; touch-action: none; user-select: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 8px 18px rgba(244,117,33,0.12); transition: background 0.22s ease, border-color 0.22s ease; }
         .seasonal-plan-slider::before { content: "Slide"; width: 70px; height: 44px; border-radius: 999px; background: linear-gradient(135deg, var(--cr-orange), #ffb066); box-shadow: 0 5px 15px rgba(244,117,33,0.34); transform: translateX(var(--slide-knob-x)); transition: transform 0.35s ease; z-index: 2; display: inline-flex; align-items: center; justify-content: center; color: #111; font-size: 11px; font-weight: 950; text-transform: uppercase; }
