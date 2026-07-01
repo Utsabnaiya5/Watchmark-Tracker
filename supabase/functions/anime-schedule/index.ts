@@ -57,7 +57,7 @@ function decodeHtml(value: string) {
 }
 
 function parseReleaseTime(html: string, airType: string) {
-  const blockMatch = html.match(new RegExp(`<div[^>]*class="[^"]*release-time-wrapper-${airType === "sub" ? "subs" : airType}[^"]*"[^>]*>[\\s\\S]*?<\\/div>`, "i"));
+  const blockMatch = html.match(new RegExp(`<div[^>]*class="[^"]*release-time-wrapper-${airType}[^"]*"[^>]*>[\\s\\S]*?<\\/div>`, "i"));
   if (!blockMatch) return null;
 
   const block = blockMatch[0];
@@ -73,16 +73,64 @@ function parseReleaseTime(html: string, airType: string) {
   };
 }
 
-async function fetchReleaseTimes(route: string) {
-  const response = await fetch(`https://animeschedule.net/anime/${route}`);
-  const html = await response.text();
-  if (!response.ok) {
-    throw new Error(`AnimeSchedule page request failed (${response.status}): ${html.slice(0, 160)}`);
+function getIsoWeek(date: Date) {
+  const tempDate = new Date(date.valueOf());
+  tempDate.setDate(tempDate.getDate() + 4 - (tempDate.getDay() || 7));
+  const yearStart = new Date(tempDate.getFullYear(), 0, 1);
+  const week = Math.ceil((((tempDate.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return { year: tempDate.getFullYear(), week };
+}
+
+async function fetchReleaseTimes(route: string, token: string, tz: string) {
+  const today = new Date();
+  const { year, week } = getIsoWeek(today);
+  const url = `https://animeschedule.net/api/v3/timetables/all?year=${year}&week=${week}&tz=${encodeURIComponent(tz)}`;
+  let rows: any[] = [];
+  try {
+    rows = await fetchAnimeSchedule(url, token);
+  } catch (e) {
+    console.error("Timetable fetch failed:", e);
   }
 
-  return ["raw", "sub", "dub"]
-    .map((airType) => parseReleaseTime(html, airType))
-    .filter(Boolean);
+  if (!Array.isArray(rows)) rows = [];
+  let matched = rows.filter((r: any) => r.route === route);
+
+  if (matched.length === 0) {
+    const nextWeekDate = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const nextWeekParts = getIsoWeek(nextWeekDate);
+    const nextUrl = `https://animeschedule.net/api/v3/timetables/all?year=${nextWeekParts.year}&week=${nextWeekParts.week}&tz=${encodeURIComponent(tz)}`;
+    try {
+      const nextRows = await fetchAnimeSchedule(nextUrl, token);
+      if (Array.isArray(nextRows)) {
+        matched = nextRows.filter((r: any) => r.route === route);
+      }
+    } catch (e) {
+      console.error("Next week timetable fetch failed:", e);
+    }
+  }
+
+  if (matched.length > 0) {
+    return matched.map((row: any) => ({
+      airType: row.airType,
+      episodeNumber: row.episodeNumber,
+      episodeDate: row.episodeDate,
+      label: `${row.airType.toUpperCase()} Ep ${row.episodeNumber}`
+    }));
+  }
+
+  try {
+    const response = await fetch(`https://animeschedule.net/anime/${route}`);
+    const html = await response.text();
+    if (response.ok) {
+      return ["raw", "sub", "dub"]
+        .map((airType) => parseReleaseTime(html, airType))
+        .filter(Boolean);
+    }
+  } catch (e) {
+    console.error("Scraping fallback failed:", e);
+  }
+
+  return [];
 }
 
 Deno.serve(async (request) => {
@@ -99,7 +147,8 @@ Deno.serve(async (request) => {
     if (action === "release_time") {
       const route = cleanRoute(body.route);
       if (!route) return json({ success: false, error: "Invalid AnimeSchedule route." }, 400);
-      const releaseTimes = await fetchReleaseTimes(route);
+      const tz = String(body.tz || "Asia/Kolkata").slice(0, 80);
+      const releaseTimes = await fetchReleaseTimes(route, token, tz);
       return json({ success: true, route, releaseTimes });
     }
 
