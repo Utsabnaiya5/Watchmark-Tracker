@@ -2453,7 +2453,7 @@ const SEASONAL_PLATFORM_META = [
     { key: 'crunchyroll', match: /crunchyroll/i, icon: 'icons/Crunchyroll-Logo.wine.svg', short: 'CR', name: 'Crunchyroll' },
     { key: 'netflix', match: /netflix/i, icon: 'icons/netflix-logo-icon.svg', short: 'N', name: 'Netflix' },
     { key: 'hulu', match: /hulu/i, icon: 'icons/Hulu_logo_(2018).svg', short: 'H', name: 'Hulu' },
-    { key: 'hidive', match: /hidive/i, icon: 'icons/Hidive_text_logo.svg', short: 'HD', name: 'HIDIVE' },
+    { key: 'hidive', match: /hidive/i, icon: 'icons/Hidive-Logo.svg', short: 'HD', name: 'HIDIVE' },
     { key: 'disney', match: /disney|hotstar/i, icon: 'icons/Disney+_logo.svg', short: 'D+', name: 'Disney+' },
     { key: 'prime', match: /prime video|amazon/i, icon: 'icons/amazon-prime-video-1.svg', short: 'PV', name: 'Prime Video' },
     { key: 'youtube', match: /youtube/i, icon: 'icons/youtube-icon.svg', short: 'YT', name: 'YouTube' },
@@ -2493,9 +2493,15 @@ function getSeasonalStreamingPlatforms(media) {
 }
 
 function renderPlatformIcon(platform, withName = false) {
-    const icon = platform.icon
-        ? `<span class="seasonal-platform-icon seasonal-platform-${escapeHtml(platform.key)}" title="${escapeHtml(platform.name)}"><img src="${escapeHtml(platform.icon)}" alt=""></span>`
-        : `<span class="seasonal-platform-icon seasonal-platform-default" title="${escapeHtml(platform.name)}">${escapeHtml(platform.short)}</span>`;
+    let icon;
+    if (platform.key === 'hidive') {
+        const svgMarkup = `<svg class="seasonal-platform-icon-svg hidive-svg-icon" viewBox="0 0 960 960" xmlns="http://www.w3.org/2000/svg"><defs><style>.cls-hidive-blue { fill: #47aeef; stroke-width: 0px; } .cls-hidive-hi { fill: var(--hidive-hi-color, #000000); stroke-width: 0px; }</style></defs><path class="cls-hidive-blue" d="M499.49,591.62v-212.88h41.56v212.88h-41.56Z"/><path class="cls-hidive-blue" d="M419.6,378.74h-112.92v212.88h112.92c22.7,0,41.1-18.4,41.1-41.1v-130.69c0-22.7-18.4-41.1-41.1-41.1ZM423.62,535.67c0,10.42-8.45,18.88-18.88,18.88h-56.43v-138.73h56.43c10.42,0,18.88,8.45,18.88,18.88v100.98Z"/><path class="cls-hidive-hi" d="M226.32,591.62v-212.88h41.56v212.88h-41.56Z"/><path class="cls-hidive-hi" d="M145.97,378.74v87.64h-70.9v-87.64h-.46c-22.7,0-41.1,18.4-41.1,41.1v171.79h41.56v-88.17h70.9v88.17h41.56v-212.88h-41.56Z"/><path class="cls-hidive-blue" d="M904.62,503.45v-37.08h-99.54v-50.56l99.34.03c-2.01-20.83-19.55-37.11-40.9-37.11h-100v212.88h141.1v-37.08h-99.54v-51.1h99.54Z"/><path class="cls-hidive-blue" d="M723.27,378.74c-17.87.36-32.93,12.13-38.22,28.32l-32.8,99.79-32.8-99.79c-5.29-16.18-20.35-27.96-38.22-28.32h-14.83l69.95,212.88h31.78l69.95-212.88h-14.83Z"/><path class="cls-hidive-blue" d="M904.65,379.6c0-1.54.29-2.98.88-4.32.59-1.35,1.39-2.52,2.39-3.53,1.01-1.01,2.18-1.81,3.53-2.39,1.35-.59,2.79-.88,4.32-.88s2.98.29,4.32.88c1.35.59,2.52,1.39,3.53,2.39,1.01,1.01,1.81,2.18,2.39,3.53.59,1.35.88,2.79.88,4.32s-.29,2.98-.88,4.32c-.59,1.35-1.39,2.52-2.39,3.53-1.01,1.01-2.18,1.81-3.53,2.39-1.35.59-2.79.88-4.32.88s-2.98-.29-4.32-.88c-1.35-.59-2.52-1.39-3.53-2.39-1.01-1.01-1.81-2.18-2.39-3.53-.59-1.35-.88-2.79-.88-4.32ZM906.62,379.6c0,1.26.24,2.44.72,3.56.48,1.12,1.13,2.09,1.96,2.92.83.83,1.8,1.48,2.92,1.96,1.12.48,2.3.72,3.56.72s2.44-.24,3.56-.72c1.12-.48,2.09-1.13,2.92-1.96.83-.83,1.48-1.8,1.96-2.92.48-1.12.72-2.3.72-3.56s-.24-2.44-.72-3.56c-.48-1.12-1.13-2.09-1.96-2.92-.83-.83-1.8-1.48-2.92-1.96-1.12-.48-2.3-.72-3.56-.72s-2.44.24-3.56.72c-1.12.48-2.09,1.13-2.92,1.96-.83.83-1.48,1.8-1.96,2.92-.48,1.12-.72,2.3-.72,3.56ZM911.5,373.16h4.91c1.54,0,2.67.33,3.4.99.73.66,1.09,1.61,1.09,2.84,0,1.12-.29,1.96-.86,2.51-.57.56-1.29.89-2.16.99l3.29,5.39h-2.45l-3.17-5.21h-1.71v5.21h-2.33v-12.72ZM913.83,378.7h1.71c.36,0,.72-.01,1.08-.04.36-.03.68-.1.97-.22.29-.12.52-.3.7-.54.18-.24.27-.57.27-.99s-.09-.75-.27-.99c-.18-.24-.41-.42-.7-.54-.29-.12-.61-.19-.97-.21-.36-.02-.72-.03-1.08-.03h-1.71v3.56Z"/></svg>`;
+        icon = `<span class="seasonal-platform-icon seasonal-platform-hidive" title="HIDIVE">${svgMarkup}</span>`;
+    } else {
+        icon = platform.icon
+            ? `<span class="seasonal-platform-icon seasonal-platform-${escapeHtml(platform.key)}" title="${escapeHtml(platform.name)}"><img src="${escapeHtml(platform.icon)}" alt=""></span>`
+            : `<span class="seasonal-platform-icon seasonal-platform-default" title="${escapeHtml(platform.name)}">${escapeHtml(platform.short)}</span>`;
+    }
     if (!withName) return icon;
     return `<span class="seasonal-platform-row" title="${escapeHtml(platform.name)}">${icon}</span>`;
 }
