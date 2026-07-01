@@ -57,10 +57,14 @@ function decodeHtml(value: string) {
 }
 
 function parseReleaseTime(html: string, airType: string) {
-  const blockMatch = html.match(new RegExp(`<div[^>]*class="[^"]*release-time-wrapper-${airType}[^"]*"[^>]*>[\\s\\S]*?<\\/div>`, "i"));
-  if (!blockMatch) return null;
+  const aliases = airType === "sub" ? ["sub", "subs"] : [airType];
+  const blocks = [...html.matchAll(/<div[^>]*class="[^"]*release-time-wrapper[^"]*"[^>]*>[\s\S]*?<\/div>/gi)]
+    .map((match) => match[0]);
+  const block = blocks.find((candidate) => aliases.some((alias) => new RegExp(`release-time-wrapper-${alias}\\b`, "i").test(candidate)))
+    || blocks.find((candidate) => aliases.some((alias) => new RegExp(`release-time-type-${alias}\\b`, "i").test(candidate)))
+    || blocks.find((candidate) => aliases.some((alias) => new RegExp(`id="release-time-${alias}"`, "i").test(candidate)));
+  if (!block) return null;
 
-  const block = blockMatch[0];
   const episodeMatch = block.match(/release-time-episode-number[^>]*>\s*Episode\s+(\d+)/i);
   const timeMatch = block.match(/<time[^>]*class="[^"]*release-time[^"]*"[^>]*datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/i);
   if (!timeMatch) return null;
