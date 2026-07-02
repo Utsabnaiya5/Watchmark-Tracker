@@ -39,8 +39,12 @@
   ],
   "content_scripts": [
     {
-      "matches": ["*://*.crunchyroll.com/*"],
-      "js": ["content.js"]
+      "matches": [
+        "*://*.crunchyroll.com/*"
+      ],
+      "js": [
+        "content.js"
+      ]
     }
   ],
   "background": {
