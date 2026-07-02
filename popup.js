@@ -1575,7 +1575,7 @@ syncModeRadios.forEach(radio => {
         // If the newly selected mode isn't the saved one, show its specific save button
         if (selectedMode !== currentSavedMode) {
             const targetBtn = document.querySelector(`.radio-save-btn[data-target="${selectedMode}"]`);
-            if(targetBtn) targetBtn.classList.add('show');
+            if (targetBtn) targetBtn.classList.add('show');
         }
     });
 });
@@ -2687,7 +2687,7 @@ function renderSeasonalLineup(cache) {
                 </div>
             </article>
         `;
-                }).join('')}
+    }).join('')}
             </div>
         </section>
     `).join('');
@@ -3866,7 +3866,7 @@ function openManualSearchModal(mode = 'override', seedTitle = '') {
 }
 
 btnFixMatch.addEventListener('click', () => {
-    if(currentActivePill && !currentActivePill.is_sequel_hint) {
+    if (currentActivePill && !currentActivePill.is_sequel_hint) {
         setDetailModalOpen(false);
         openManualSearchModal('override', currentActivePill.title);
     }
@@ -4537,7 +4537,7 @@ document.addEventListener('keydown', (e) => {
         else triggerDialEdgeBump(e.key === 'ArrowUp' ? 'up' : 'down');
     }
 
-if (e.key === 'Enter') { e.preventDefault(); closeDial(true); }
+    if (e.key === 'Enter') { e.preventDefault(); closeDial(true); }
     if (e.key === 'Escape') { e.preventDefault(); closeDial(false); }
 });
 
@@ -5102,9 +5102,9 @@ function appendPill(pillData, skipAnim = false) {
     ` : '';
 
     if (!pillActuallyCompleted && shouldShowDelayState(pillData)) {
-         newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #ff5e5e; border: 1px solid #ff5e5e; box-shadow: 0 4px 10px rgba(255, 94, 94, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${escapeHtml(getDelayBadgeText(pillData))}</span>`;
+        newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #ff5e5e; border: 1px solid #ff5e5e; box-shadow: 0 4px 10px rgba(255, 94, 94, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${escapeHtml(getDelayBadgeText(pillData))}</span>`;
     } else if (!pillActuallyCompleted && pillData.has_new_ep) {
-         newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #e6c200; border: 1px solid #e6c200; box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${getNewEpisodeBadgeText(pillData)}</span>`;
+        newEpBadge = `<span class="tag new pill-new-ep-badge" style="color: #e6c200; border: 1px solid #e6c200; box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px;">${getNewEpisodeBadgeText(pillData)}</span>`;
     }
 
     const actionMarkup = (() => {
@@ -5125,7 +5125,7 @@ function appendPill(pillData, skipAnim = false) {
         return `<div class="pill-action-stack ${actionClass}">${badges.join('')}</div>`;
     })();
 
-   pill.innerHTML = `
+    pill.innerHTML = `
         ${newEpBadge}
         ${finaleRibbon}
         ${manualDrawer}
@@ -5269,14 +5269,14 @@ function appendPill(pillData, skipAnim = false) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
-   if (msg.action === "SYNC_PHASE") {
+    if (msg.action === "SYNC_PHASE") {
         latestSyncPhase = String(msg.payload?.text || '').trim();
         if (latestSyncPhase && !isCheckmarkPhase && !firstPillShown) {
             syncText.innerText = latestSyncPhase;
         }
     }
 
-   if (msg.action === "SYNC_LOG") {
+    if (msg.action === "SYNC_LOG") {
         if (!firstPillShown && !isCheckmarkPhase) { syncText.innerText = msg.text || "Processing..."; }
     }
 
@@ -5451,7 +5451,7 @@ async function executeSync(targetName) {
                 vid.loop = false;
                 let maxTime = 0;
 
-                vid.addEventListener('timeupdate', function() {
+                vid.addEventListener('timeupdate', function () {
                     if (this.currentTime >= 0.95) this.pause();
                     else if (this.currentTime < maxTime && maxTime > 0.5) { this.pause(); this.currentTime = maxTime; }
                     else maxTime = Math.max(maxTime, this.currentTime);
@@ -5772,9 +5772,9 @@ function updateLivePill(anime, currentEp, currentTime, duration, percentage, has
     if (existingBadge) existingBadge.remove();
 
     if (anime.is_delayed) {
-         livePill.insertAdjacentHTML('afterbegin', `<span class="tag new floating-badge" style="position: absolute; top: -6px; right: -6px; color: #ff5e5e; border: 1px solid #ff5e5e; box-shadow: 0 4px 10px rgba(255, 94, 94, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px; padding: 3px 6px; border-radius: 6px;">${escapeHtml(getDelayBadgeText(anime))}</span>`);
+        livePill.insertAdjacentHTML('afterbegin', `<span class="tag new floating-badge" style="position: absolute; top: -6px; right: -6px; color: #ff5e5e; border: 1px solid #ff5e5e; box-shadow: 0 4px 10px rgba(255, 94, 94, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px; padding: 3px 6px; border-radius: 6px;">${escapeHtml(getDelayBadgeText(anime))}</span>`);
     } else if (anime.has_new_ep) {
-         livePill.insertAdjacentHTML('afterbegin', `<span class="tag new floating-badge" style="position: absolute; top: -6px; right: -6px; color: #e6c200; border: 1px solid #e6c200; box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px; padding: 3px 6px; border-radius: 6px;">${getNewEpisodeBadgeText(anime, currentEp)}</span>`);
+        livePill.insertAdjacentHTML('afterbegin', `<span class="tag new floating-badge" style="position: absolute; top: -6px; right: -6px; color: #e6c200; border: 1px solid #e6c200; box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3); background: var(--bg-outer); z-index: 10; font-size: 9px; padding: 3px 6px; border-radius: 6px;">${getNewEpisodeBadgeText(anime, currentEp)}</span>`);
     }
 
     let isAiring = anime.status === "RELEASING" || anime.airing;
@@ -5811,6 +5811,7 @@ chrome.runtime.onMessage.addListener((msg) => {
         updateLivePill(msg.payload.anime, msg.payload.currentEp, msg.payload.currentTime, msg.payload.duration, msg.payload.percentage, msg.payload.hasUpdatedMal);
     }
 });
+
 // Test listener to trigger a Chrome notification when the '+' or '=' key is pressed
 document.addEventListener('keydown', (e) => {
     const target = e.target;
