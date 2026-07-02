@@ -488,6 +488,7 @@ async function scheduleReleaseAlarmsFromSyncMemory(syncMemory) {
             const existingTime = existingReleaseAlarms.get(alarmName);
             if (!existingTime || Math.abs(existingTime - scheduledTime) > 5000) {
                 chrome.alarms.create(alarmName, { when: scheduledTime });
+                console.log(`[Watchmark Alarms] Scheduled release alarm: ${alarmName} at ${new Date(scheduledTime).toLocaleString()}`);
             }
         }
 
@@ -495,6 +496,7 @@ async function scheduleReleaseAlarmsFromSyncMemory(syncMemory) {
         for (const alarmName of existingReleaseAlarms.keys()) {
             if (!targetAlarms.has(alarmName)) {
                 chrome.alarms.clear(alarmName);
+                console.log(`[Watchmark Alarms] Cleared obsolete release alarm: ${alarmName}`);
             }
         }
     } catch (e) {
