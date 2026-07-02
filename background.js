@@ -450,9 +450,129 @@ function scheduleCloudSync() {
     }, 1500);
 }
 
+async function scheduleReleaseAlarmsFromSyncMemory(syncMemory) {
+    if (!syncMemory || typeof syncMemory !== 'object') return;
+
+    try {
+        const allAlarms = await chrome.alarms.getAll();
+        const existingReleaseAlarms = new Map();
+        allAlarms.forEach((alarm) => {
+            if (alarm.name && alarm.name.startsWith("release_")) {
+                existingReleaseAlarms.set(alarm.name, alarm.scheduledTime);
+            }
+        });
+
+        const nowSec = Math.floor(Date.now() / 1000);
+        const targetAlarms = new Map();
+
+        Object.values(syncMemory).forEach((entry) => {
+            if (!entry || !entry.local_key) return;
+            if (entry.status !== 'watching' && entry.status !== 'plan_to_watch') return;
+            if (entry.airing === false) return;
+
+            const nextAt = Number(
+                entry.anime_schedule_next_at
+                || entry.next_airing_time
+                || entry.cr_next_expected_at
+                || entry.jp_next_expected_at
+            );
+
+            if (Number.isFinite(nextAt) && nextAt > nowSec) {
+                const alarmName = `release_${entry.local_key}`;
+                targetAlarms.set(alarmName, nextAt * 1000);
+            }
+        });
+
+        // Create or update alarms
+        for (const [alarmName, scheduledTime] of targetAlarms.entries()) {
+            const existingTime = existingReleaseAlarms.get(alarmName);
+            if (!existingTime || Math.abs(existingTime - scheduledTime) > 5000) {
+                chrome.alarms.create(alarmName, { when: scheduledTime });
+            }
+        }
+
+        // Clear obsolete alarms
+        for (const alarmName of existingReleaseAlarms.keys()) {
+            if (!targetAlarms.has(alarmName)) {
+                chrome.alarms.clear(alarmName);
+            }
+        }
+    } catch (e) {
+        console.error("Error scheduling release alarms:", e);
+    }
+}
+
 chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name !== CLOUD_INITIAL_SYNC_ALARM) return;
-    syncCloudState().catch((error) => console.error("Alarm cloud sync failed:", error));
+    if (alarm.name === CLOUD_INITIAL_SYNC_ALARM) {
+        syncCloudState().catch((error) => console.error("Alarm cloud sync failed:", error));
+        return;
+    }
+
+    if (alarm.name.startsWith("release_")) {
+        const localKey = alarm.name.substring("release_".length);
+        chrome.storage.local.get(["syncMemory", "new_episode_alert_source"], async (data) => {
+            const memory = data.syncMemory || {};
+            const entry = memory[localKey];
+            if (!entry) return;
+
+            const nextEpNum = entry.anime_schedule_next_episode || (Number(entry.eps) + 1);
+            const alertSource = data.new_episode_alert_source === 'crunchyroll' ? 'crunchyroll' : 'japanese';
+
+            // Double check Crunchyroll API first if it is a Crunchyroll show and CR alerts are preferred
+            if (entry.cr_series_id && alertSource === 'crunchyroll') {
+                try {
+                    const crIndex = await fetchCrunchyrollSimulcastEpisodeIndex();
+                    const candidate = crIndex.get(entry.cr_series_id);
+                    if (candidate) {
+                        const crLatest = Number(candidate.episodeNumber);
+                        if (crLatest < nextEpNum) {
+                            console.log(`[Release Alarm Check] Show ${entry.title} Ep ${nextEpNum} is not yet live on Crunchyroll. Retrying in 5 minutes.`);
+                            chrome.alarms.create(alarm.name, { when: Date.now() + 5 * 60 * 1000 });
+                            return;
+                        }
+                    }
+                } catch (err) {
+                    console.error("Error checking Crunchyroll simulcast in release alarm:", err);
+                }
+            }
+
+            entry.has_new_ep = true;
+            entry.new_ep_count = (entry.new_ep_count || 0) + 1;
+            entry.anime_schedule_next_at = null;
+            entry.next_airing_time = null;
+            entry.cr_next_expected_at = null;
+            entry.jp_next_expected_at = null;
+
+            chrome.storage.local.set({ syncMemory: memory }, () => {
+                broadcastToPopup("PILL_UPDATE", { pill: entry });
+            });
+
+            chrome.notifications.create(alarm.name, {
+                type: "basic",
+                iconUrl: "icons/icon128.png",
+                title: "New Episode Released!",
+                message: `${entry.title} - Episode ${nextEpNum} is now streaming!`,
+                contextMessage: "Watchmark: Tracker",
+                requireInteraction: true
+            });
+        });
+    }
+});
+
+chrome.notifications.onClicked.addListener((notificationId) => {
+    if (notificationId.startsWith("release_")) {
+        const localKey = notificationId.substring("release_".length);
+        chrome.storage.local.get(["syncMemory"], (data) => {
+            const memory = data.syncMemory || {};
+            const entry = memory[localKey];
+            if (entry) {
+                const url = entry.cr_series_id
+                    ? `https://www.crunchyroll.com/series/${entry.cr_series_id}`
+                    : (entry.mal_id ? `https://myanimelist.net/anime/${entry.mal_id}` : `https://anilist.co/anime/${entry.anilist_id}`);
+                chrome.tabs.create({ url });
+            }
+        });
+    }
 });
 const AUTH_SERVICE_LABELS = {
     mal: "MyAnimeList",
@@ -10162,6 +10282,11 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local' || !changes.auto_completion_threshold) return;
     const next = Number(changes.auto_completion_threshold.newValue);
     autoCompletionThreshold = Number.isFinite(next) ? next : 80;
+});
+chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes.syncMemory && changes.syncMemory.newValue) {
+        scheduleReleaseAlarmsFromSyncMemory(changes.syncMemory.newValue);
+    }
 });
 chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local" || applyingCloudState) return;
