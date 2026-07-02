@@ -5811,20 +5811,3 @@ chrome.runtime.onMessage.addListener((msg) => {
         updateLivePill(msg.payload.anime, msg.payload.currentEp, msg.payload.currentTime, msg.payload.duration, msg.payload.percentage, msg.payload.hasUpdatedMal);
     }
 });
-
-// Test listener to schedule a background release alarm 10 seconds in the future when '-' key is pressed
-document.addEventListener('keydown', (e) => {
-    const target = e.target;
-    if (target && target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-
-    if (e.key === '-') {
-        console.log("Scheduling a test release alarm for 10 seconds from now...");
-        chrome.runtime.sendMessage({ action: "test_schedule_alarm" }, (res) => {
-            if (res && res.success) {
-                showToast('success', `Test release alarm scheduled in 10s for: ${res.localKey}`);
-            } else {
-                showToast('error', 'Failed to schedule test alarm.');
-            }
-        });
-    }
-});

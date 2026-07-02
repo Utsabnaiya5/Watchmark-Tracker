@@ -8362,33 +8362,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
-    if (request.action === "test_schedule_alarm") {
-        const testTime = Date.now() + 10000;
-        chrome.storage.local.get(["syncMemory"], (data) => {
-            const memory = data.syncMemory || {};
-            const watchingKeys = Object.keys(memory).filter(k => memory[k] && memory[k].status === 'watching');
-            const targetKey = watchingKeys[0] || "test_anime";
-
-            if (!memory[targetKey]) {
-                memory[targetKey] = {
-                    local_key: targetKey,
-                    title: "Test Anime (Focus Mode)",
-                    eps: 1,
-                    anime_schedule_next_episode: 2,
-                    status: "watching",
-                    airing: true
-                };
-            } else {
-                memory[targetKey].anime_schedule_next_episode = (Number(memory[targetKey].eps) || 0) + 1;
-            }
-
-            chrome.storage.local.set({ syncMemory: memory }, () => {
-                chrome.alarms.create(`release_${targetKey}`, { when: testTime });
-                sendResponse({ success: true, localKey: targetKey });
-            });
-        });
-        return true;
-    }
 
     if (request.action === "debug_cr_newly_added_list") {
         debugCrunchyrollNewlyAddedList(request.limit)
