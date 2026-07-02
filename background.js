@@ -503,6 +503,7 @@ async function scheduleReleaseAlarmsFromSyncMemory(syncMemory) {
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
+    console.log("[Watchmark Alarm] Triggered:", alarm.name);
     if (alarm.name === CLOUD_INITIAL_SYNC_ALARM) {
         syncCloudState().catch((error) => console.error("Alarm cloud sync failed:", error));
         return;
