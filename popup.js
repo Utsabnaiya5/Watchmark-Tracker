@@ -5811,12 +5811,13 @@ chrome.runtime.onMessage.addListener((msg) => {
         updateLivePill(msg.payload.anime, msg.payload.currentEp, msg.payload.currentTime, msg.payload.duration, msg.payload.percentage, msg.payload.hasUpdatedMal);
     }
 });
-// Test listener to trigger a Chrome notification when the '+' key is pressed
+// Test listener to trigger a Chrome notification when the '+' or '=' key is pressed
 document.addEventListener('keydown', (e) => {
     const target = e.target;
     if (target && target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
 
-    if (e.key === '+') {
+    if (e.key === '+' || e.key === '=') {
+        console.log("Triggering test notification...");
         chrome.notifications.create('test-notification', {
             type: 'basic',
             iconUrl: 'icons/icon128.png',
@@ -5824,6 +5825,12 @@ document.addEventListener('keydown', (e) => {
             message: 'Alert is working! Your notifications permission is configured correctly.',
             contextMessage: 'Notification Test',
             requireInteraction: true
+        }, (id) => {
+            if (chrome.runtime.lastError) {
+                console.error("Notification error:", chrome.runtime.lastError);
+            } else {
+                console.log("Notification displayed with ID:", id);
+            }
         });
     }
 });
