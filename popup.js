@@ -5812,25 +5812,18 @@ chrome.runtime.onMessage.addListener((msg) => {
     }
 });
 
-// Test listener to trigger a Chrome notification when the '+' or '=' key is pressed
+// Test listener to schedule a background release alarm 10 seconds in the future when '-' key is pressed
 document.addEventListener('keydown', (e) => {
     const target = e.target;
     if (target && target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
 
-    if (e.key === '+' || e.key === '=') {
-        console.log("Triggering test notification...");
-        chrome.notifications.create('test-notification', {
-            type: 'basic',
-            iconUrl: 'icons/icon128.png',
-            title: 'Watchmark: Tracker',
-            message: 'Alert is working! Your notifications permission is configured correctly.',
-            contextMessage: 'Notification Test',
-            requireInteraction: true
-        }, (id) => {
-            if (chrome.runtime.lastError) {
-                console.error("Notification error:", chrome.runtime.lastError);
+    if (e.key === '-') {
+        console.log("Scheduling a test release alarm for 10 seconds from now...");
+        chrome.runtime.sendMessage({ action: "test_schedule_alarm" }, (res) => {
+            if (res && res.success) {
+                showToast('success', `Test release alarm scheduled in 10s for: ${res.localKey}`);
             } else {
-                console.log("Notification displayed with ID:", id);
+                showToast('error', 'Failed to schedule test alarm.');
             }
         });
     }
