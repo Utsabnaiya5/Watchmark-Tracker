@@ -5811,3 +5811,19 @@ chrome.runtime.onMessage.addListener((msg) => {
         updateLivePill(msg.payload.anime, msg.payload.currentEp, msg.payload.currentTime, msg.payload.duration, msg.payload.percentage, msg.payload.hasUpdatedMal);
     }
 });
+// Test listener to trigger a Chrome notification when the '+' key is pressed
+document.addEventListener('keydown', (e) => {
+    const target = e.target;
+    if (target && target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+
+    if (e.key === '+') {
+        chrome.notifications.create('test-notification', {
+            type: 'basic',
+            iconUrl: 'icons/icon128.png',
+            title: 'Watchmark: Tracker',
+            message: 'Alert is working! Your notifications permission is configured correctly.',
+            contextMessage: 'Notification Test',
+            requireInteraction: true
+        });
+    }
+});

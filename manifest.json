@@ -25,7 +25,8 @@
     "scripting",
     "identity",
     "alarms",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "notifications"
   ],
   "host_permissions": [
     "https://*.crunchyroll.com/*",
