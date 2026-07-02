@@ -465,8 +465,8 @@ async function scheduleReleaseAlarmsFromSyncMemory(syncMemory) {
         const nowSec = Math.floor(Date.now() / 1000);
         const targetAlarms = new Map();
 
-        Object.values(syncMemory).forEach((entry) => {
-            if (!entry || !entry.local_key) return;
+        Object.entries(syncMemory).forEach(([key, entry]) => {
+            if (!entry) return;
             if (entry.status !== 'watching' && entry.status !== 'plan_to_watch') return;
             if (entry.airing === false) return;
 
@@ -478,7 +478,7 @@ async function scheduleReleaseAlarmsFromSyncMemory(syncMemory) {
             );
 
             if (Number.isFinite(nextAt) && nextAt > nowSec) {
-                const alarmName = `release_${entry.local_key}`;
+                const alarmName = `release_${key}`;
                 targetAlarms.set(alarmName, nextAt * 1000);
             }
         });
