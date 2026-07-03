@@ -2544,41 +2544,78 @@ function cleanAniListDescription(value) {
 
 async function fetchSeasonalLineup(force = false) {
     const target = getUpcomingAnimeSeason();
-    const cacheKey = `${target.season}-${target.year}`;
+    const cacheKey = `${target.season}-${target.year}-${seasonalFilters.scope}-${seasonalFilters.format}`;
     if (!force && seasonalLineupCache?.key === cacheKey && Date.now() - seasonalLineupCache.fetchedAt < 30 * 60 * 1000) {
         return seasonalLineupCache;
     }
 
-    const query = `query ($season: MediaSeason!, $year: Int!, $page: Int!) {
-        Page(page: $page, perPage: 50) {
-            pageInfo { hasNextPage }
-            media(type: ANIME, season: $season, seasonYear: $year, sort: POPULARITY_DESC) {
-                id
-                idMal
-                title { romaji english }
-                description(asHtml: false)
-                format
-                status
-                episodes
-                genres
-                popularity
-                startDate { year month day }
-                coverImage { large extraLarge color }
-                bannerImage
-                studios(isMain: true) { nodes { name } }
-                nextAiringEpisode { episode airingAt }
-                externalLinks { site url type }
-                stats { statusDistribution { status amount } }
-            }
-        }
-    }`;
-
     const mediaPages = [];
     for (let page = 1; page <= 4; page += 1) {
+        let queryArgs = '$page: Int!';
+        let mediaArgs = 'type: ANIME, sort: POPULARITY_DESC';
+        const variables = { page };
+
+        // 1. Scope Filter
+        if (seasonalFilters.scope === 'airing') {
+            mediaArgs += ', status: RELEASING';
+        } else if (seasonalFilters.scope === 'upcoming') {
+            mediaArgs += ', status: NOT_YET_RELEASED';
+            queryArgs += ', $season: MediaSeason!, $year: Int!';
+            mediaArgs += ', season: $season, seasonYear: $year';
+            variables.season = target.season;
+            variables.year = target.year;
+        } else if (seasonalFilters.scope === 'this-week') {
+            mediaArgs += ', status_in: [RELEASING, NOT_YET_RELEASED]';
+            queryArgs += ', $season: MediaSeason!, $year: Int!';
+            mediaArgs += ', season: $season, seasonYear: $year';
+            variables.season = target.season;
+            variables.year = target.year;
+        } else {
+            queryArgs += ', $season: MediaSeason!, $year: Int!';
+            mediaArgs += ', season: $season, seasonYear: $year';
+            variables.season = target.season;
+            variables.year = target.year;
+        }
+
+        // 2. Format Filter
+        if (seasonalFilters.format !== 'all') {
+            if (seasonalFilters.format === 'tv') {
+                mediaArgs += ', format_in: [TV, TV_SHORT]';
+            } else {
+                mediaArgs += `, format: ${seasonalFilters.format.toUpperCase()}`;
+            }
+        } else {
+            mediaArgs += ', format_in: [TV, TV_SHORT, ONA, MOVIE, OVA, SPECIAL]';
+        }
+
+        const query = `query (${queryArgs}) {
+            Page(page: $page, perPage: 50) {
+                pageInfo { hasNextPage }
+                media(${mediaArgs}) {
+                    id
+                    idMal
+                    title { romaji english }
+                    description(asHtml: false)
+                    format
+                    status
+                    episodes
+                    genres
+                    popularity
+                    startDate { year month day }
+                    coverImage { large extraLarge color }
+                    bannerImage
+                    studios(isMain: true) { nodes { name } }
+                    nextAiringEpisode { episode airingAt }
+                    externalLinks { site url type }
+                    stats { statusDistribution { status amount } }
+                }
+            }
+        }`;
+
         const response = await fetch('https://graphql.anilist.co', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({ query, variables: { season: target.season, year: target.year, page } })
+            body: JSON.stringify({ query, variables })
         });
         if (!response.ok) throw new Error(`AniList lineup request failed (${response.status}).`);
         const payload = await response.json();
@@ -3575,9 +3612,7 @@ seasonalFilterDropdown?.addEventListener('click', (event) => {
         }
         syncFilterDropdownUI();
         saveSeasonalFilters();
-        if (seasonalLineupCache) {
-            renderSeasonalLineup(seasonalLineupCache);
-        }
+        showSeasonalLineup({ force: false, skipState: true });
         return;
     }
 });
