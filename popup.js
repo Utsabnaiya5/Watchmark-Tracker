@@ -2577,11 +2577,8 @@ async function fetchSeasonalLineup(force = false) {
         mediaPages.push(...(payload.data?.Page?.media || []));
         if (!payload.data?.Page?.pageInfo?.hasNextPage) break;
     }
-
     const now = Date.now();
     const todayDate = new Date();
-    todayDate.setHours(0, 0, 0, 0);
-    const startOfTodaySec = Math.floor(todayDate.getTime() / 1000);
 
     const seenMediaIds = new Set();
     const items = mediaPages
@@ -2591,29 +2588,38 @@ async function fetchSeasonalLineup(force = false) {
             seenMediaIds.add(key);
             return true;
         })
-        .map((media) => ({
-            ...media,
-            startTimestamp: getMediaStartTimestamp(media),
-            planningCount: getPlanningCount(media),
-            streamingPlatforms: getSeasonalStreamingPlatforms(media)
-        }))
-        .filter((media) => ['TV', 'TV_SHORT', 'ONA'].includes(String(media.format || '').toUpperCase()))
-        .sort((a, b) => {
-            const aTime = a.startTimestamp || Number.MAX_SAFE_INTEGER;
-            const bTime = b.startTimestamp || Number.MAX_SAFE_INTEGER;
+        .map((media) => {
+            const startTimestamp = getMediaStartTimestamp(media);
+            const nextAir = Number(media?.nextAiringEpisode?.airingAt);
+            const nowSec = Math.floor(Date.now() / 1000);
+            const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (startTimestamp || '');
 
-            if (aTime === Number.MAX_SAFE_INTEGER && bTime !== Number.MAX_SAFE_INTEGER) return 1;
-            if (bTime === Number.MAX_SAFE_INTEGER && aTime !== Number.MAX_SAFE_INTEGER) return -1;
-            if (aTime === Number.MAX_SAFE_INTEGER && bTime === Number.MAX_SAFE_INTEGER) {
-                return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+            let airingDay = -1;
+            if (Number.isFinite(nextAir) && nextAir > 0) {
+                airingDay = new Date(nextAir * 1000).getDay();
+            } else if (Number.isFinite(startTimestamp) && startTimestamp > 0) {
+                airingDay = new Date(startTimestamp * 1000).getDay();
             }
 
-            const aIsFutureOrToday = aTime >= startOfTodaySec;
-            const bIsFutureOrToday = bTime >= startOfTodaySec;
+            const relativeDayIndex = airingDay === -1 ? 8 : (airingDay - todayDate.getDay() + 7) % 7;
 
-            if (aIsFutureOrToday && !bIsFutureOrToday) return -1;
-            if (!aIsFutureOrToday && bIsFutureOrToday) return 1;
-
+            return {
+                ...media,
+                startTimestamp,
+                cardCountdownAt,
+                airingDay,
+                relativeDayIndex,
+                planningCount: getPlanningCount(media),
+                streamingPlatforms: getSeasonalStreamingPlatforms(media)
+            };
+        })
+        .filter((media) => ['TV', 'TV_SHORT', 'ONA'].includes(String(media.format || '').toUpperCase()))
+        .sort((a, b) => {
+            if (a.relativeDayIndex !== b.relativeDayIndex) {
+                return a.relativeDayIndex - b.relativeDayIndex;
+            }
+            const aTime = a.cardCountdownAt || Number.MAX_SAFE_INTEGER;
+            const bTime = b.cardCountdownAt || Number.MAX_SAFE_INTEGER;
             return aTime - bTime || (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
         });
 
@@ -2632,9 +2638,15 @@ function renderSeasonalLineup(cache) {
         return;
     }
 
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const groups = [];
     cache.items.forEach((media) => {
-        const dateLabel = formatSeasonalGroupDate(media.startTimestamp);
+        let dateLabel = 'Date TBA';
+        if (media.airingDay !== -1) {
+            const name = dayNames[media.airingDay];
+            dateLabel = media.relativeDayIndex === 0 ? `${name} (Today)` : name;
+        }
+
         let group = groups[groups.length - 1];
         if (!group || group.dateLabel !== dateLabel) {
             group = { dateLabel, items: [] };
