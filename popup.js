@@ -2637,14 +2637,20 @@ function renderSeasonalLineup(cache) {
         seasonalGrid.innerHTML = '<div class="seasonal-empty">No upcoming lineup data found.</div>';
         return;
     }
-
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const groups = [];
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
+
     cache.items.forEach((media) => {
         let dateLabel = 'Date TBA';
         if (media.airingDay !== -1) {
-            const name = dayNames[media.airingDay];
-            dateLabel = media.relativeDayIndex === 0 ? `${name} (Today)` : name;
+            const targetDate = new Date(todayDate);
+            targetDate.setDate(todayDate.getDate() + media.relativeDayIndex);
+            dateLabel = targetDate.toLocaleDateString('en-US', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric'
+            });
         }
 
         let group = groups[groups.length - 1];
