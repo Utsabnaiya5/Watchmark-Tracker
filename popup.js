@@ -2578,7 +2578,9 @@ async function fetchSeasonalLineup(force = false) {
         if (!payload.data?.Page?.pageInfo?.hasNextPage) break;
     }
     const now = Date.now();
-    const todayDate = new Date();
+    const today = new Date();
+    const todayDay = today.getDay(); // 0-6
+    const startOfTodaySec = Math.floor(today.getTime() / 1000);
 
     const seenMediaIds = new Set();
     const items = mediaPages
@@ -2592,34 +2594,60 @@ async function fetchSeasonalLineup(force = false) {
             const startTimestamp = getMediaStartTimestamp(media);
             const nextAir = Number(media?.nextAiringEpisode?.airingAt);
             const nowSec = Math.floor(Date.now() / 1000);
-            const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (startTimestamp || '');
 
-            let airingDay = -1;
-            if (Number.isFinite(nextAir) && nextAir > 0) {
-                airingDay = new Date(nextAir * 1000).getDay();
-            } else if (Number.isFinite(startTimestamp) && startTimestamp > 0) {
-                airingDay = new Date(startTimestamp * 1000).getDay();
+            // Determine active/calculated airing date
+            let calculatedAiringAt = null;
+            if (nextAir && nextAir > nowSec) {
+                calculatedAiringAt = nextAir;
+            } else if (startTimestamp && startTimestamp > nowSec) {
+                calculatedAiringAt = startTimestamp;
+            } else if (startTimestamp && startTimestamp <= nowSec) {
+                // Already airing in the past. Calculate the closest future occurrence of its weekday.
+                const airingDay = new Date(startTimestamp * 1000).getDay();
+                const relativeDays = (airingDay - todayDay + 7) % 7;
+
+                const calculatedDate = new Date(today);
+                calculatedDate.setHours(0, 0, 0, 0);
+                calculatedDate.setDate(today.getDate() + relativeDays);
+
+                const startTimeOfDay = new Date(startTimestamp * 1000);
+                calculatedDate.setHours(startTimeOfDay.getHours(), startTimeOfDay.getMinutes(), startTimeOfDay.getSeconds());
+                calculatedAiringAt = Math.floor(calculatedDate.getTime() / 1000);
+            } else {
+                calculatedAiringAt = startTimestamp || nextAir || null;
             }
 
-            const relativeDayIndex = airingDay === -1 ? 8 : (airingDay - todayDate.getDay() + 7) % 7;
+            const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (startTimestamp || '');
 
             return {
                 ...media,
                 startTimestamp,
                 cardCountdownAt,
-                airingDay,
-                relativeDayIndex,
+                calculatedAiringAt,
                 planningCount: getPlanningCount(media),
                 streamingPlatforms: getSeasonalStreamingPlatforms(media)
             };
         })
         .filter((media) => ['TV', 'TV_SHORT', 'ONA'].includes(String(media.format || '').toUpperCase()))
         .sort((a, b) => {
-            if (a.relativeDayIndex !== b.relativeDayIndex) {
-                return a.relativeDayIndex - b.relativeDayIndex;
+            const aTime = a.calculatedAiringAt || Number.MAX_SAFE_INTEGER;
+            const bTime = b.calculatedAiringAt || Number.MAX_SAFE_INTEGER;
+
+            // Handle TBA shows (No start date) - push them to the very end
+            if (aTime === Number.MAX_SAFE_INTEGER && bTime !== Number.MAX_SAFE_INTEGER) return 1;
+            if (bTime === Number.MAX_SAFE_INTEGER && aTime !== Number.MAX_SAFE_INTEGER) return -1;
+            if (aTime === Number.MAX_SAFE_INTEGER && bTime === Number.MAX_SAFE_INTEGER) {
+                return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
             }
-            const aTime = a.cardCountdownAt || Number.MAX_SAFE_INTEGER;
-            const bTime = b.cardCountdownAt || Number.MAX_SAFE_INTEGER;
+
+            // Both have valid calculated timestamps.
+            // Check if they are today/future or in the past.
+            const aIsFutureOrToday = aTime >= startOfTodaySec;
+            const bIsFutureOrToday = bTime >= startOfTodaySec;
+
+            if (aIsFutureOrToday && !bIsFutureOrToday) return -1;
+            if (!aIsFutureOrToday && bIsFutureOrToday) return 1;
+
             return aTime - bTime || (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
         });
 
@@ -2637,22 +2665,10 @@ function renderSeasonalLineup(cache) {
         seasonalGrid.innerHTML = '<div class="seasonal-empty">No upcoming lineup data found.</div>';
         return;
     }
+
     const groups = [];
-    const todayDate = new Date();
-    todayDate.setHours(0, 0, 0, 0);
-
     cache.items.forEach((media) => {
-        let dateLabel = 'Date TBA';
-        if (media.airingDay !== -1) {
-            const targetDate = new Date(todayDate);
-            targetDate.setDate(todayDate.getDate() + media.relativeDayIndex);
-            dateLabel = targetDate.toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric'
-            });
-        }
-
+        const dateLabel = formatSeasonalGroupDate(media.calculatedAiringAt);
         let group = groups[groups.length - 1];
         if (!group || group.dateLabel !== dateLabel) {
             group = { dateLabel, items: [] };
