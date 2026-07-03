@@ -590,6 +590,8 @@ const screenSeasonal = document.getElementById('screen-seasonal');
 const btnSeasonalLineup = document.getElementById('btn-seasonal-lineup');
 const btnSeasonalRefresh = document.getElementById('btn-seasonal-refresh');
 const btnSeasonalBack = document.getElementById('btn-seasonal-back');
+const btnSeasonalFilter = document.getElementById('btn-seasonal-filter');
+const seasonalFilterDropdown = document.getElementById('seasonal-filter-dropdown');
 const seasonalTitle = document.getElementById('seasonal-title');
 const seasonalSubtitle = document.getElementById('seasonal-subtitle');
 const seasonalStage = document.getElementById('seasonal-stage');
@@ -669,17 +671,27 @@ let seasonalGridScrollResetTimer = null;
 let seasonalGridLastWheelAt = 0;
 let seasonalGridKeyScrollLocked = false;
 const SEASONAL_PLANNED_IDS_KEY = 'seasonal_planned_ids';
+const SEASONAL_FILTERS_KEY = 'seasonal_filters';
 let seasonalPlannedIds = new Set();
 let seasonalRemovedIds = new Set();
+let seasonalFilters = {
+    scope: 'all',
+    format: 'all',
+    platforms: ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime'],
+    matureOnly: false
+};
 let auditLogExpanded = false;
 const pillDebugState = new Map();
 let pillDebugLogTimer = null;
 let latestSyncPhase = '';
 const loaderContainer = document.getElementById('loader-container');
 
-chrome.storage.local.get([SEASONAL_PLANNED_IDS_KEY], (data) => {
+chrome.storage.local.get([SEASONAL_PLANNED_IDS_KEY, SEASONAL_FILTERS_KEY], (data) => {
     const ids = Array.isArray(data?.[SEASONAL_PLANNED_IDS_KEY]) ? data[SEASONAL_PLANNED_IDS_KEY] : [];
     seasonalPlannedIds = new Set(ids.map((id) => String(id)).filter(Boolean));
+    if (data?.[SEASONAL_FILTERS_KEY]) {
+        seasonalFilters = { ...seasonalFilters, ...data[SEASONAL_FILTERS_KEY] };
+    }
 });
 
 function animateSearchButtonPress(btn) {
@@ -2597,30 +2609,13 @@ async function fetchSeasonalLineup(force = false) {
 
             // Determine active/calculated airing date
             let calculatedAiringAt = null;
-
-            // Get the weekday of the show's broadcast (0-6)
-            let airingDay = -1;
-            if (nextAir && nextAir > 0) {
-                airingDay = new Date(nextAir * 1000).getDay();
-            } else if (startTimestamp && startTimestamp > 0) {
-                airingDay = new Date(startTimestamp * 1000).getDay();
-            }
-
-            // Today Rule: if already started (or starting today) and airing day matches today's weekday
-            if (airingDay !== -1 && airingDay === todayDay && startTimestamp && startTimestamp <= nowSec) {
-                const calculatedDate = new Date(today);
-                calculatedDate.setHours(0, 0, 0, 0);
-                const startTimeOfDay = new Date(startTimestamp * 1000);
-                calculatedDate.setHours(startTimeOfDay.getHours(), startTimeOfDay.getMinutes(), startTimeOfDay.getSeconds());
-                calculatedAiringAt = Math.floor(calculatedDate.getTime() / 1000);
-            }
-            // Normal future releases / timetabling:
-            else if (nextAir && nextAir > nowSec) {
+            if (nextAir && nextAir > nowSec) {
                 calculatedAiringAt = nextAir;
             } else if (startTimestamp && startTimestamp > nowSec) {
                 calculatedAiringAt = startTimestamp;
-            } else if (startTimestamp && startTimestamp <= nowSec && airingDay !== -1) {
+            } else if (startTimestamp && startTimestamp <= nowSec) {
                 // Already airing in the past. Calculate the closest future occurrence of its weekday.
+                const airingDay = new Date(startTimestamp * 1000).getDay();
                 const relativeDays = (airingDay - todayDay + 7) % 7;
 
                 const calculatedDate = new Date(today);
@@ -2645,7 +2640,7 @@ async function fetchSeasonalLineup(force = false) {
                 streamingPlatforms: getSeasonalStreamingPlatforms(media)
             };
         })
-        .filter((media) => ['TV', 'TV_SHORT', 'ONA'].includes(String(media.format || '').toUpperCase()))
+        .filter((media) => ['TV', 'TV_SHORT', 'ONA', 'MOVIE', 'OVA', 'SPECIAL'].includes(String(media.format || '').toUpperCase()))
         .sort((a, b) => {
             const aTime = a.calculatedAiringAt || Number.MAX_SAFE_INTEGER;
             const bTime = b.calculatedAiringAt || Number.MAX_SAFE_INTEGER;
@@ -2674,17 +2669,72 @@ async function fetchSeasonalLineup(force = false) {
 
 function renderSeasonalLineup(cache) {
     if (!seasonalGrid || !cache) return;
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startOfTodaySec = Math.floor(today.getTime() / 1000);
+    const endOfWeekSec = startOfTodaySec + 7 * 24 * 60 * 60; // 7 days from today
+
+    const filteredItems = cache.items.filter((media) => {
+        // 1. Format Filter
+        if (seasonalFilters.format !== 'all') {
+            const format = String(media.format || '').toUpperCase();
+            if (seasonalFilters.format === 'tv') {
+                if (format !== 'TV' && format !== 'TV_SHORT') return false;
+            } else if (format !== seasonalFilters.format.toUpperCase()) {
+                return false;
+            }
+        }
+
+        // 2. Scope Filter
+        if (seasonalFilters.scope === 'upcoming') {
+            if (media.startTimestamp && media.startTimestamp <= nowSec) return false;
+        } else if (seasonalFilters.scope === 'airing') {
+            if (media.startTimestamp && media.startTimestamp > nowSec) return false;
+        } else if (seasonalFilters.scope === 'this-week') {
+            const startVal = media.startTimestamp;
+            const nextAir = Number(media.nextAiringEpisode?.airingAt);
+            const airsThisWeek = (startVal && startVal >= startOfTodaySec && startVal < endOfWeekSec) ||
+                                 (nextAir && nextAir >= startOfTodaySec && nextAir < endOfWeekSec);
+            if (!airsThisWeek) return false;
+        }
+
+        // 3. Platform Filter
+        const platforms = media.streamingPlatforms || [];
+        if (platforms.length > 0) {
+            const isSupported = platforms.some((platform) => {
+                let key = platform.key;
+                if (key === 'crunchyroll-short') key = 'crunchyroll';
+                if (key === 'netflix-short') key = 'netflix';
+                if (key === 'iqiyi-short') key = 'iqiyi';
+                return seasonalFilters.platforms.includes(key);
+            });
+            if (!isSupported) return false;
+        }
+
+        // 4. Content / Mature Filter (16+ only / exclude Kids)
+        if (seasonalFilters.matureOnly) {
+            const genres = Array.isArray(media.genres) ? media.genres.map(g => g.toLowerCase()) : [];
+            const tags = Array.isArray(media.tags) ? media.tags.map(t => t.name.toLowerCase()) : [];
+            const isKids = genres.includes('kids') || genres.includes('children') || tags.includes('kids') || tags.includes('kodomo') || tags.includes('children');
+            if (isKids) return false;
+        }
+
+        return true;
+    });
+
     seasonalTitle.innerText = `${cache.target.label} ${cache.target.year} Lineup`;
-    seasonalSubtitle.innerText = `${cache.items.length} upcoming TV and ONA titles`;
+    seasonalSubtitle.innerText = `${filteredItems.length} titles showing`;
     btnSeasonalLineup.innerText = `${cache.target.label} ${cache.target.year} Lineup`;
 
-    if (cache.items.length === 0) {
-        seasonalGrid.innerHTML = '<div class="seasonal-empty">No upcoming lineup data found.</div>';
+    if (filteredItems.length === 0) {
+        seasonalGrid.innerHTML = '<div class="seasonal-empty">No matching lineup data found.</div>';
         return;
     }
 
     const groups = [];
-    cache.items.forEach((media) => {
+    filteredItems.forEach((media) => {
         const dateLabel = formatSeasonalGroupDate(media.calculatedAiringAt);
         let group = groups[groups.length - 1];
         if (!group || group.dateLabel !== dateLabel) {
@@ -3360,6 +3410,7 @@ function renderSeasonalLoading() {
 }
 
 async function showSeasonalLineup(options = {}) {
+    syncFilterDropdownUI();
     applyScreenState('seasonal');
     if (!options.skipState) saveUIState('seasonal');
     seasonalGrid.innerHTML = renderSeasonalLoading();
@@ -3448,6 +3499,116 @@ function removeSeasonalPlanToWatch(mediaId, malId, title, button) {
 
 btnSeasonalLineup?.addEventListener('click', () => showSeasonalLineup());
 btnSeasonalRefresh?.addEventListener('click', () => showSeasonalLineup({ force: true }));
+
+function syncFilterDropdownUI() {
+    if (!seasonalFilterDropdown) return;
+
+    // 1. Sync Scope Pills
+    const scopePills = seasonalFilterDropdown.querySelectorAll('[data-filter-type="scope"]');
+    scopePills.forEach((pill) => {
+        const val = pill.getAttribute('data-value');
+        pill.classList.toggle('active', seasonalFilters.scope === val);
+    });
+
+    // 2. Sync Format Pills
+    const formatPills = seasonalFilterDropdown.querySelectorAll('[data-filter-type="format"]');
+    formatPills.forEach((pill) => {
+        const val = pill.getAttribute('data-value');
+        pill.classList.toggle('active', seasonalFilters.format === val);
+    });
+
+    // 3. Sync Platform Checkboxes
+    const platformChecks = seasonalFilterDropdown.querySelectorAll('input[data-filter-type="platform"]');
+    platformChecks.forEach((check) => {
+        const val = check.getAttribute('data-value');
+        check.checked = seasonalFilters.platforms.includes(val);
+    });
+
+    // 4. Sync Mature Restriction Checkbox
+    const matureCheck = document.getElementById('filter-mature-only');
+    if (matureCheck) {
+        matureCheck.checked = seasonalFilters.matureOnly;
+    }
+}
+
+function saveSeasonalFilters() {
+    chrome.storage.local.set({ [SEASONAL_FILTERS_KEY]: seasonalFilters });
+}
+
+btnSeasonalFilter?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const isShowing = seasonalFilterDropdown.classList.contains('show');
+    if (isShowing) {
+        seasonalFilterDropdown.classList.remove('show');
+        seasonalFilterDropdown.setAttribute('aria-hidden', 'true');
+        btnSeasonalFilter.classList.remove('active');
+    } else {
+        syncFilterDropdownUI();
+        seasonalFilterDropdown.classList.add('show');
+        seasonalFilterDropdown.removeAttribute('aria-hidden');
+        btnSeasonalFilter.classList.add('active');
+    }
+});
+
+// Close filter dropdown if clicked outside
+document.addEventListener('click', (event) => {
+    if (!seasonalFilterDropdown || !btnSeasonalFilter) return;
+    if (!seasonalFilterDropdown.contains(event.target) && !btnSeasonalFilter.contains(event.target)) {
+        if (seasonalFilterDropdown.classList.contains('show')) {
+            seasonalFilterDropdown.classList.remove('show');
+            seasonalFilterDropdown.setAttribute('aria-hidden', 'true');
+            btnSeasonalFilter.classList.remove('active');
+        }
+    }
+});
+
+// Event delegation inside filter dropdown
+seasonalFilterDropdown?.addEventListener('click', (event) => {
+    const pill = event.target.closest('.filter-pill');
+    if (pill) {
+        const type = pill.getAttribute('data-filter-type');
+        const val = pill.getAttribute('data-value');
+        if (type === 'scope') {
+            seasonalFilters.scope = val;
+        } else if (type === 'format') {
+            seasonalFilters.format = val;
+        }
+        syncFilterDropdownUI();
+        saveSeasonalFilters();
+        if (seasonalLineupCache) {
+            renderSeasonalLineup(seasonalLineupCache);
+        }
+        return;
+    }
+});
+
+// Handle checkboxes change inside filter dropdown
+seasonalFilterDropdown?.addEventListener('change', (event) => {
+    const input = event.target;
+    if (!input) return;
+
+    if (input.getAttribute('data-filter-type') === 'platform') {
+        const val = input.getAttribute('data-value');
+        if (input.checked) {
+            if (!seasonalFilters.platforms.includes(val)) {
+                seasonalFilters.platforms.push(val);
+            }
+        } else {
+            seasonalFilters.platforms = seasonalFilters.platforms.filter((p) => p !== val);
+        }
+        saveSeasonalFilters();
+        if (seasonalLineupCache) {
+            renderSeasonalLineup(seasonalLineupCache);
+        }
+    } else if (input.id === 'filter-mature-only') {
+        seasonalFilters.matureOnly = input.checked;
+        saveSeasonalFilters();
+        if (seasonalLineupCache) {
+            renderSeasonalLineup(seasonalLineupCache);
+        }
+    }
+});
+
 btnSeasonalBack?.addEventListener('click', () => {
     stopSeasonalCountdowns();
     closeSeasonalFocus();
