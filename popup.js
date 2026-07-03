@@ -2597,13 +2597,30 @@ async function fetchSeasonalLineup(force = false) {
 
             // Determine active/calculated airing date
             let calculatedAiringAt = null;
-            if (nextAir && nextAir > nowSec) {
+
+            // Get the weekday of the show's broadcast (0-6)
+            let airingDay = -1;
+            if (nextAir && nextAir > 0) {
+                airingDay = new Date(nextAir * 1000).getDay();
+            } else if (startTimestamp && startTimestamp > 0) {
+                airingDay = new Date(startTimestamp * 1000).getDay();
+            }
+
+            // Today Rule: if already started (or starting today) and airing day matches today's weekday
+            if (airingDay !== -1 && airingDay === todayDay && startTimestamp && startTimestamp <= nowSec) {
+                const calculatedDate = new Date(today);
+                calculatedDate.setHours(0, 0, 0, 0);
+                const startTimeOfDay = new Date(startTimestamp * 1000);
+                calculatedDate.setHours(startTimeOfDay.getHours(), startTimeOfDay.getMinutes(), startTimeOfDay.getSeconds());
+                calculatedAiringAt = Math.floor(calculatedDate.getTime() / 1000);
+            }
+            // Normal future releases / timetabling:
+            else if (nextAir && nextAir > nowSec) {
                 calculatedAiringAt = nextAir;
             } else if (startTimestamp && startTimestamp > nowSec) {
                 calculatedAiringAt = startTimestamp;
-            } else if (startTimestamp && startTimestamp <= nowSec) {
+            } else if (startTimestamp && startTimestamp <= nowSec && airingDay !== -1) {
                 // Already airing in the past. Calculate the closest future occurrence of its weekday.
-                const airingDay = new Date(startTimestamp * 1000).getDay();
                 const relativeDays = (airingDay - todayDay + 7) % 7;
 
                 const calculatedDate = new Date(today);
