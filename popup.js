@@ -2579,6 +2579,10 @@ async function fetchSeasonalLineup(force = false) {
     }
 
     const now = Date.now();
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
+    const startOfTodaySec = Math.floor(todayDate.getTime() / 1000);
+
     const seenMediaIds = new Set();
     const items = mediaPages
         .filter((media) => {
@@ -2597,6 +2601,19 @@ async function fetchSeasonalLineup(force = false) {
         .sort((a, b) => {
             const aTime = a.startTimestamp || Number.MAX_SAFE_INTEGER;
             const bTime = b.startTimestamp || Number.MAX_SAFE_INTEGER;
+
+            if (aTime === Number.MAX_SAFE_INTEGER && bTime !== Number.MAX_SAFE_INTEGER) return 1;
+            if (bTime === Number.MAX_SAFE_INTEGER && aTime !== Number.MAX_SAFE_INTEGER) return -1;
+            if (aTime === Number.MAX_SAFE_INTEGER && bTime === Number.MAX_SAFE_INTEGER) {
+                return (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+            }
+
+            const aIsFutureOrToday = aTime >= startOfTodaySec;
+            const bIsFutureOrToday = bTime >= startOfTodaySec;
+
+            if (aIsFutureOrToday && !bIsFutureOrToday) return -1;
+            if (!aIsFutureOrToday && bIsFutureOrToday) return 1;
+
             return aTime - bTime || (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
         });
 
@@ -2675,6 +2692,10 @@ function renderSeasonalLineup(cache) {
                 return renderPlatformIcon(customPlatform);
             }).join('')
             : '<span class="seasonal-platform-icon seasonal-platform-default" title="Streaming TBA">?</span>';
+        const nowSec = Math.floor(Date.now() / 1000);
+        const nextAir = Number(media.nextAiringEpisode?.airingAt);
+        const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (media.startTimestamp || '');
+
         return `
             <article class="seasonal-card" data-seasonal-id="${media.id}">
                 <div class="seasonal-poster-wrap">
@@ -2682,7 +2703,7 @@ function renderSeasonalLineup(cache) {
                 </div>
                 <div class="seasonal-card-body">
                     <div class="seasonal-card-title">${escapeHtml(title)}</div>
-                    <div class="seasonal-card-countdown" data-countdown-at="${media.startTimestamp || ''}" data-countdown-mode="compact">${escapeHtml(formatSeasonalCountdownCompact(media.startTimestamp))}</div>
+                    <div class="seasonal-card-countdown" data-countdown-at="${cardCountdownAt}" data-countdown-mode="compact">${escapeHtml(formatSeasonalCountdownCompact(cardCountdownAt))}</div>
                     <div class="seasonal-platforms">${platformIcons}</div>
                 </div>
             </article>
@@ -2866,9 +2887,54 @@ function openSeasonalFocusShell(media) {
     attachImageFallback(seasonalFocus.querySelector('.seasonal-focus-poster'), POSTER_PLACEHOLDER_LARGE);
 }
 
+function getSyncMemoryEntryForMedia(media, syncMemory) {
+    if (!syncMemory || typeof syncMemory !== 'object') return null;
+    const aniId = Number(media?.id);
+    const malId = Number(media?.idMal);
+    return Object.values(syncMemory).find((entry) => {
+        if (!entry) return false;
+        const entryAniId = Number(entry.anilist_id);
+        const entryMalId = Number(entry.mal_id);
+        return (aniId && entryAniId && aniId === entryAniId) || (malId && entryMalId && malId === entryMalId);
+    }) || null;
+}
+
+function getNextAiringTimestamp(media, scheduleAnime = null) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const candidates = [];
+
+    const nextAir = Number(media?.nextAiringEpisode?.airingAt);
+    if (Number.isFinite(nextAir) && nextAir > nowSec) {
+        candidates.push(nextAir);
+    }
+
+    const start = Number(media?.startTimestamp);
+    if (Number.isFinite(start) && start > nowSec) {
+        candidates.push(start);
+    }
+
+    if (scheduleAnime && Array.isArray(scheduleAnime.releaseTimes)) {
+        scheduleAnime.releaseTimes.forEach((row) => {
+            const parsed = Date.parse(row?.episodeDate);
+            if (Number.isFinite(parsed)) {
+                const sec = Math.floor(parsed / 1000);
+                if (sec > nowSec) {
+                    candidates.push(sec);
+                }
+            }
+        });
+    }
+
+    if (candidates.length > 0) {
+        return Math.min(...candidates);
+    }
+    return media?.nextAiringEpisode?.airingAt || media?.startTimestamp || null;
+}
+
 function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
     if (!seasonalFocus || !seasonalStage || !media) return;
-    const isPlanned = (isSeasonalPlanned(media.id) || isMediaInSyncMemory(media, syncMemory)) && !seasonalRemovedIds.has(getSeasonalPlanKey(media.id));
+    const entry = getSyncMemoryEntryForMedia(media, syncMemory);
+    const isPlanned = (isSeasonalPlanned(media.id) || entry) && !seasonalRemovedIds.has(getSeasonalPlanKey(media.id));
     const title = media.title?.english || media.title?.romaji || 'Untitled';
     const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
     const studio = media.studios?.nodes?.[0]?.name || scheduleAnime?.studios?.[0]?.name || 'Studio TBA';
@@ -2905,6 +2971,31 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
         ? formatSeasonalDate(Date.parse(scheduleAnime.premier) / 1000)
         : formatSeasonalDate(media.startTimestamp);
 
+    const statusLabels = {
+        watching: 'Watching',
+        completed: 'Completed',
+        on_hold: 'On Hold',
+        dropped: 'Dropped',
+        plan_to_watch: 'Added on Planning to Watch'
+    };
+
+    let buttonLabel = 'Slide to add into Watch Later';
+    let isDisabled = false;
+    let ariaLabel = 'Slide to add into Watch Later';
+
+    if (entry && entry.status !== 'plan_to_watch') {
+        isDisabled = true;
+        const total = entry.total_eps || '?';
+        const statusLabel = statusLabels[entry.status] || entry.status;
+        buttonLabel = `${statusLabel} - Ep ${entry.eps}/${total}`;
+        ariaLabel = buttonLabel;
+    } else if (isPlanned) {
+        buttonLabel = 'Added on Planning to Watch';
+        ariaLabel = 'Slide back to delete from Watchlist';
+    }
+
+    const focusCountdownAt = getNextAiringTimestamp(media, scheduleAnime);
+
     seasonalFocus.innerHTML = `
         <div class="seasonal-sheet">
             <div class="seasonal-sheet-hero">
@@ -2931,11 +3022,11 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
                             <div class="specs-values">${escapeHtml(expected)}</div>
                         </div>
                     </div>
-                    <div class="seasonal-countdown" data-countdown-at="${media.startTimestamp || ''}">
+                    <div class="seasonal-countdown" data-countdown-at="${focusCountdownAt || ''}">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                             <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
                         </svg>
-                        ${escapeHtml(formatSeasonalCountdown(media.startTimestamp))}
+                        ${escapeHtml(formatSeasonalCountdown(focusCountdownAt))}
                     </div>
                 </div>
 
@@ -2985,7 +3076,7 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
                     </div>
                 </div>
 
-                <button class="seasonal-plan-slider${isPlanned ? ' added' : ''}" type="button" data-label="${isPlanned ? 'Added on Planning to Watch' : 'Slide to add into Watch Later'}" data-plan-id="${media.id}" data-mal-id="${media.idMal || ''}" data-title="${escapeHtml(title)}" aria-label="${isPlanned ? 'Slide back to delete from Watchlist' : 'Slide to add into Watch Later'}">
+                <button class="seasonal-plan-slider${isPlanned || isDisabled ? ' added' : ''}" type="button" data-label="${escapeHtml(buttonLabel)}" data-plan-id="${media.id}" data-mal-id="${media.idMal || ''}" data-title="${escapeHtml(title)}" aria-label="${escapeHtml(ariaLabel)}"${isDisabled ? ' disabled' : ''}>
                     <span class="seasonal-slider-arrows" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
                         <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
@@ -3168,6 +3259,10 @@ function setSeasonalSliderX(slider, value) {
 function setSeasonalSliderRestState(slider) {
     if (!slider) return;
     slider.classList.remove('dragging', 'show-hint', 'deleting');
+    if (slider.disabled) {
+        setSeasonalSliderX(slider, getSeasonalSliderMaxX(slider));
+        return;
+    }
     if (slider.classList.contains('added')) {
         slider.dataset.label = 'Added on Planning to Watch';
         slider.setAttribute('aria-label', 'Slide back to delete from Watchlist');
