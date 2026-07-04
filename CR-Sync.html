@@ -3079,6 +3079,7 @@
             align-items: center;
             justify-content: center;
             width: 100%;
+            position: relative;
         }
 
         .seasonal-platforms.has-marquee {
@@ -3086,28 +3087,25 @@
             gap: 0;
         }
 
-        .seasonal-platforms.has-marquee .seasonal-platforms-track.infinite-marquee {
+        .seasonal-platforms.has-marquee .seasonal-platforms-track {
             justify-content: flex-start;
             width: max-content;
-            gap: 0;
-            animation: platforms-infinite-marquee 10s linear infinite;
+            left: 0;
+            animation: platforms-slide 6s ease-in-out infinite alternate;
         }
 
-        .seasonal-platforms.has-marquee .seasonal-platforms-track.infinite-marquee .seasonal-platform-icon {
-            margin-right: 9px;
-            flex: 0 0 24px;
-        }
-
-        .seasonal-platforms.has-marquee:hover .seasonal-platforms-track.infinite-marquee {
+        .seasonal-platforms.has-marquee:hover .seasonal-platforms-track {
             animation-play-state: paused;
         }
 
-        @keyframes platforms-infinite-marquee {
-            0% {
+        @keyframes platforms-slide {
+            0%, 20% {
                 transform: translateX(0);
+                left: 0;
             }
-            100% {
-                transform: translateX(-50%);
+            80%, 100% {
+                transform: translateX(-100%);
+                left: 100%;
             }
         }
 

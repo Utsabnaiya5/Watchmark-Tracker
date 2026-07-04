@@ -3025,7 +3025,7 @@ function renderSeasonalLineup(cache) {
             : '<span class="seasonal-platform-icon seasonal-platform-default" title="Streaming TBA">?</span>';
 
         const platformIconsHtml = hasMarquee
-            ? `<div class="seasonal-platforms-track infinite-marquee">${platformIconsList + platformIconsList}</div>`
+            ? `<div class="seasonal-platforms-track">${platformIconsList}</div>`
             : platformIconsList;
 
         const nowSec = Math.floor(Date.now() / 1000);
