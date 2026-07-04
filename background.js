@@ -8444,6 +8444,30 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
+    if (request.action === "fetch_anime_schedule_timetable_rows") {
+        const today = new Date();
+        const nextWeek = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+        Promise.all([
+            fetchAnimeScheduleTimetableRows(today),
+            fetchAnimeScheduleTimetableRows(nextWeek)
+        ]).then(([rows1, rows2]) => {
+            const allRows = [...rows1, ...rows2];
+            const seen = new Set();
+            const uniqueRows = [];
+            for (const r of allRows) {
+                const key = `${r.route}:${r.airType}:${r.episodeNumber}:${r.episodeDate}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    uniqueRows.push(r);
+                }
+            }
+            sendResponse({ success: true, rows: uniqueRows });
+        }).catch((error) => {
+            sendResponse({ success: false, error: error?.message || String(error) });
+        });
+        return true;
+    }
+
     if (request.action === "fetch_anime_schedule_release_times") {
         const route = String(request.route || "").trim().toLowerCase();
         if (!/^[a-z0-9-]{1,120}$/.test(route)) {

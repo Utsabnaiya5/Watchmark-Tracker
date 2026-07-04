@@ -2561,6 +2561,47 @@ async function fetchSeasonalLineup(force = false) {
         const startOfTodaySec = Math.floor(today.getTime() / 1000);
         const endOfWeekSec = startOfTodaySec + 7 * 24 * 60 * 60; // 7 days from today
 
+        // 1. Fetch AnimeSchedule Timetable Rows
+        const timetableRows = await new Promise((resolve) => {
+            chrome.runtime.sendMessage({ action: 'fetch_anime_schedule_timetable_rows' }, (response) => {
+                if (chrome.runtime.lastError || !response?.success || !Array.isArray(response.rows)) {
+                    resolve([]);
+                } else {
+                    resolve(response.rows);
+                }
+            });
+        });
+
+        if (timetableRows.length === 0) {
+            seasonalLineupCache = { key: cacheKey, target, items: [], fetchedAt: Date.now() };
+            return seasonalLineupCache;
+        }
+
+        // Helper to normalize titles for matching
+        const normalizeTitle = (title) => {
+            if (!title) return '';
+            return String(title)
+                .toLowerCase()
+                .replace(/[^a-z0-9]/gi, '')
+                .trim();
+        };
+
+        // Helper to check if a timetable row matches AniList media
+        const timetableRowMatchesMedia = (row, media) => {
+            if (!row || !media) return false;
+            const rowTitle = normalizeTitle(row.title);
+            const rowEnglish = normalizeTitle(row.english);
+            const rowRomaji = normalizeTitle(row.romaji);
+            const rowRoute = normalizeTitle(row.route);
+
+            const mediaRomaji = normalizeTitle(media.title?.romaji);
+            const mediaEnglish = normalizeTitle(media.title?.english);
+
+            return (mediaRomaji && (mediaRomaji === rowTitle || mediaRomaji === rowEnglish || mediaRomaji === rowRomaji || mediaRomaji === rowRoute)) ||
+                   (mediaEnglish && (mediaEnglish === rowTitle || mediaEnglish === rowEnglish || mediaEnglish === rowRomaji || mediaEnglish === rowRoute));
+        };
+
+        // 2. Fetch AniList Airing Schedules
         const mediaPages = [];
         let page = 1;
         while (true) {
@@ -2618,6 +2659,11 @@ async function fetchSeasonalLineup(force = false) {
             .filter((item) => {
                 const media = item.media;
                 if (!media) return false;
+
+                // Cross verify against AnimeSchedule Timetable
+                const hasMatchingRow = timetableRows.some(row => timetableRowMatchesMedia(row, media));
+                if (!hasMatchingRow) return false;
+
                 const key = String(media.id || '');
                 if (!key || seenMediaIds.has(key)) return false;
                 seenMediaIds.add(key);
@@ -2629,7 +2675,17 @@ async function fetchSeasonalLineup(force = false) {
                 const nextAir = Number(media?.nextAiringEpisode?.airingAt);
                 const nowSec = Math.floor(Date.now() / 1000);
 
-                const calculatedAiringAt = item.airingAt || startTimestamp || nextAir || null;
+                const matchingRow = timetableRows.find(row => timetableRowMatchesMedia(row, media));
+                let calculatedAiringAt = null;
+                let calculatedEpisode = null;
+
+                if (matchingRow) {
+                    calculatedAiringAt = Math.floor(Date.parse(matchingRow.episodeDate) / 1000) || item.airingAt || startTimestamp || nextAir || null;
+                    calculatedEpisode = matchingRow.episodeNumber || media?.nextAiringEpisode?.episode || null;
+                } else {
+                    calculatedAiringAt = item.airingAt || startTimestamp || nextAir || null;
+                    calculatedEpisode = media?.nextAiringEpisode?.episode || null;
+                }
                 const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (startTimestamp || '');
 
                 return {
@@ -2637,6 +2693,7 @@ async function fetchSeasonalLineup(force = false) {
                     startTimestamp,
                     cardCountdownAt,
                     calculatedAiringAt,
+                    calculatedEpisode,
                     planningCount: getPlanningCount(media),
                     streamingPlatforms: getSeasonalStreamingPlatforms(media)
                 };
