@@ -677,7 +677,7 @@ let seasonalRemovedIds = new Set();
 let seasonalFilters = {
     scope: 'all',
     format: 'all',
-    platforms: ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime'],
+    platforms: ['all', 'crunchyroll', 'netflix', 'hidive', 'disney', 'prime'],
     matureOnly: false
 };
 let auditLogExpanded = false;
@@ -691,6 +691,12 @@ chrome.storage.local.get([SEASONAL_PLANNED_IDS_KEY, SEASONAL_FILTERS_KEY], (data
     seasonalPlannedIds = new Set(ids.map((id) => String(id)).filter(Boolean));
     if (data?.[SEASONAL_FILTERS_KEY]) {
         seasonalFilters = { ...seasonalFilters, ...data[SEASONAL_FILTERS_KEY] };
+        // Migration: if they have all 5 standard platforms checked, make sure 'all' is also checked
+        const allPlatformsList = ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime'];
+        const hasAllIndiv = allPlatformsList.every(p => seasonalFilters.platforms.includes(p));
+        if (hasAllIndiv && !seasonalFilters.platforms.includes('all')) {
+            seasonalFilters.platforms.push('all');
+        }
     }
 });
 
@@ -2738,16 +2744,18 @@ function renderSeasonalLineup(cache) {
         }
 
         // 3. Platform Filter
-        const platforms = media.streamingPlatforms || [];
-        if (platforms.length > 0) {
-            const isSupported = platforms.some((platform) => {
-                let key = platform.key;
-                if (key === 'crunchyroll-short') key = 'crunchyroll';
-                if (key === 'netflix-short') key = 'netflix';
-                if (key === 'iqiyi-short') key = 'iqiyi';
-                return seasonalFilters.platforms.includes(key);
-            });
-            if (!isSupported) return false;
+        if (!seasonalFilters.platforms.includes('all')) {
+            const platforms = media.streamingPlatforms || [];
+            if (platforms.length > 0) {
+                const isSupported = platforms.some((platform) => {
+                    let key = platform.key;
+                    if (key === 'crunchyroll-short') key = 'crunchyroll';
+                    if (key === 'netflix-short') key = 'netflix';
+                    if (key === 'iqiyi-short') key = 'iqiyi';
+                    return seasonalFilters.platforms.includes(key);
+                });
+                if (!isSupported) return false;
+            }
         }
 
         // 4. Content / Mature Filter (16+ only / exclude Kids)
@@ -3624,13 +3632,27 @@ seasonalFilterDropdown?.addEventListener('change', (event) => {
 
     if (input.getAttribute('data-filter-type') === 'platform') {
         const val = input.getAttribute('data-value');
-        if (input.checked) {
-            if (!seasonalFilters.platforms.includes(val)) {
-                seasonalFilters.platforms.push(val);
+        const allPlatformsList = ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime'];
+        if (val === 'all') {
+            if (input.checked) {
+                seasonalFilters.platforms = ['all', ...allPlatformsList];
+            } else {
+                seasonalFilters.platforms = [];
             }
         } else {
-            seasonalFilters.platforms = seasonalFilters.platforms.filter((p) => p !== val);
+            if (input.checked) {
+                if (!seasonalFilters.platforms.includes(val)) {
+                    seasonalFilters.platforms.push(val);
+                }
+                const hasAllIndiv = allPlatformsList.every((p) => seasonalFilters.platforms.includes(p));
+                if (hasAllIndiv && !seasonalFilters.platforms.includes('all')) {
+                    seasonalFilters.platforms.push('all');
+                }
+            } else {
+                seasonalFilters.platforms = seasonalFilters.platforms.filter((p) => p !== val && p !== 'all');
+            }
         }
+        syncFilterDropdownUI();
         saveSeasonalFilters();
         if (seasonalLineupCache) {
             renderSeasonalLineup(seasonalLineupCache);
