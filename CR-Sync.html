@@ -3921,14 +3921,12 @@
 
         .netflix-platforms-row {
             display: flex;
-            flex-wrap: wrap;
             gap: 8px;
             margin-top: 6px;
         }
 
-        .netflix-platforms-row .seasonal-platform-row {
-            flex: 0 0 calc(25% - 6px);
-            max-width: calc(25% - 6px);
+        .netflix-platforms-row .platform-badge {
+            flex: 1;
             justify-content: center;
             padding: 6px 10px;
             font-size: 10px;
@@ -3943,25 +3941,19 @@
             transition: all 0.2s ease;
             text-decoration: none;
             cursor: pointer;
-            box-sizing: border-box;
         }
 
-        .netflix-platforms-row .seasonal-platform-row img {
+        .netflix-platforms-row .platform-badge img {
             height: 12px;
             object-fit: contain;
         }
 
-        .netflix-platforms-row .seasonal-platform-row:hover {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(255, 255, 255, 0.16);
-        }
-
-        .netflix-platforms-row .seasonal-platform-row:has(.seasonal-platform-crunchyroll):hover {
+        .netflix-platforms-row .platform-badge.platform-crunchyroll:hover {
             background: rgba(244, 117, 33, 0.12);
             border-color: rgba(244, 117, 33, 0.3);
         }
 
-        .netflix-platforms-row .seasonal-platform-row:has(.seasonal-platform-netflix):hover {
+        .netflix-platforms-row .platform-badge.platform-netflix:hover {
             background: rgba(229, 9, 20, 0.12);
             border-color: rgba(229, 9, 20, 0.3);
         }
