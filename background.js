@@ -8444,17 +8444,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
-    if (request.action === "fetch_anime_schedule_timetable_rows") {
-        fetchAnimeScheduleTimetableRows()
-            .then((rows) => {
-                sendResponse({ success: true, rows });
-            })
-            .catch((error) => {
-                sendResponse({ success: false, error: error?.message || String(error) });
-            });
-        return true;
-    }
-
     if (request.action === "fetch_anime_schedule_release_times") {
         const route = String(request.route || "").trim().toLowerCase();
         if (!/^[a-z0-9-]{1,120}$/.test(route)) {

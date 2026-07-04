@@ -2556,62 +2556,20 @@ async function fetchSeasonalLineup(force = false) {
     }
 
     if (seasonalFilters.scope === 'this-week') {
-        const timetableRows = await new Promise((resolve) => {
-            chrome.runtime.sendMessage({ action: 'fetch_anime_schedule_timetable_rows' }, (response) => {
-                if (chrome.runtime.lastError || !response?.success || !Array.isArray(response.rows)) {
-                    resolve([]);
-                } else {
-                    resolve(response.rows);
-                }
-            });
-        });
-
-        if (timetableRows.length === 0) {
-            seasonalLineupCache = { key: cacheKey, target, items: [], fetchedAt: Date.now() };
-            return seasonalLineupCache;
-        }
-
-        const idsSet = new Set();
-        const idNames = ['anilistId', 'anilist_id', 'aniListId', 'aniListID'];
-        for (const row of timetableRows) {
-            for (const name of idNames) {
-                const val = parseInt(row?.[name], 10);
-                if (Number.isFinite(val)) {
-                    idsSet.add(val);
-                    break;
-                }
-            }
-        }
-        const ids = Array.from(idsSet);
-        if (ids.length === 0) {
-            seasonalLineupCache = { key: cacheKey, target, items: [], fetchedAt: Date.now() };
-            return seasonalLineupCache;
-        }
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const startOfTodaySec = Math.floor(today.getTime() / 1000);
+        const endOfWeekSec = startOfTodaySec + 7 * 24 * 60 * 60; // 7 days from today
 
         const mediaPages = [];
-        const chunkSize = 50;
-        for (let i = 0; i < ids.length; i += chunkSize) {
-            const chunk = ids.slice(i, i + chunkSize);
-            let page = 1;
-            while (true) {
-                const queryArgs = '$page: Int!, $ids: [Int]';
-                let mediaArgs = 'id_in: $ids, type: ANIME, sort: POPULARITY_DESC';
-                const variables = { page, ids: chunk };
-
-                if (seasonalFilters.format !== 'all') {
-                    if (seasonalFilters.format === 'tv') {
-                        mediaArgs += ', format_in: [TV, TV_SHORT]';
-                    } else {
-                        mediaArgs += `, format: ${seasonalFilters.format.toUpperCase()}`;
-                    }
-                } else {
-                    mediaArgs += ', format_in: [TV, TV_SHORT, ONA, MOVIE, OVA, SPECIAL]';
-                }
-
-                const query = `query (${queryArgs}) {
-                    Page(page: $page, perPage: 50) {
-                        pageInfo { hasNextPage }
-                        media(${mediaArgs}) {
+        let page = 1;
+        while (true) {
+            const query = `query ($start: Int, $end: Int, $page: Int!) {
+                Page(page: $page, perPage: 50) {
+                    pageInfo { hasNextPage }
+                    airingSchedules(airingAt_greater: $start, airingAt_lesser: $end) {
+                        airingAt
+                        media {
                             id
                             idMal
                             title { romaji english }
@@ -2631,61 +2589,47 @@ async function fetchSeasonalLineup(force = false) {
                             stats { statusDistribution { status amount } }
                         }
                     }
-                }`;
-
-                const response = await fetch('https://graphql.anilist.co', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({ query, variables })
-                });
-                if (!response.ok) throw new Error(`AniList timetable sync request failed (${response.status}).`);
-                const payload = await response.json();
-                if (Array.isArray(payload.errors) && payload.errors.length > 0) {
-                    throw new Error(payload.errors.map((error) => error.message).join(' | '));
                 }
+            }`;
+            const variables = { page, start: startOfTodaySec, end: endOfWeekSec };
 
-                mediaPages.push(...(payload.data?.Page?.media || []));
-                if (!payload.data?.Page?.pageInfo?.hasNextPage) break;
-                page += 1;
+            const response = await fetch('https://graphql.anilist.co', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ query, variables })
+            });
+            if (!response.ok) throw new Error(`AniList schedule request failed (${response.status}).`);
+            const payload = await response.json();
+            if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+                throw new Error(payload.errors.map((error) => error.message).join(' | '));
             }
+
+            const schedules = payload.data?.Page?.airingSchedules || [];
+            mediaPages.push(...schedules);
+            if (!payload.data?.Page?.pageInfo?.hasNextPage) break;
+            page += 1;
         }
 
         const now = Date.now();
-        const today = new Date();
         const todayDay = today.getDay();
-        const startOfTodaySec = Math.floor(today.getTime() / 1000);
 
         const seenMediaIds = new Set();
         const items = mediaPages
-            .filter((media) => {
-                const key = String(media?.id || '');
+            .filter((item) => {
+                const media = item.media;
+                if (!media) return false;
+                const key = String(media.id || '');
                 if (!key || seenMediaIds.has(key)) return false;
                 seenMediaIds.add(key);
                 return true;
             })
-            .map((media) => {
+            .map((item) => {
+                const media = item.media;
                 const startTimestamp = getMediaStartTimestamp(media);
                 const nextAir = Number(media?.nextAiringEpisode?.airingAt);
                 const nowSec = Math.floor(Date.now() / 1000);
 
-                let calculatedAiringAt = null;
-                if (nextAir && nextAir > nowSec) {
-                    calculatedAiringAt = nextAir;
-                } else if (startTimestamp && startTimestamp > nowSec) {
-                    calculatedAiringAt = startTimestamp;
-                } else if (startTimestamp && startTimestamp <= nowSec) {
-                    const airingDay = new Date(startTimestamp * 1000).getDay();
-                    const relativeDays = (airingDay - todayDay + 7) % 7;
-                    const calculatedDate = new Date(today);
-                    calculatedDate.setHours(0, 0, 0, 0);
-                    calculatedDate.setDate(today.getDate() + relativeDays);
-                    const startTimeOfDay = new Date(startTimestamp * 1000);
-                    calculatedDate.setHours(startTimeOfDay.getHours(), startTimeOfDay.getMinutes(), startTimeOfDay.getSeconds());
-                    calculatedAiringAt = Math.floor(calculatedDate.getTime() / 1000);
-                } else {
-                    calculatedAiringAt = startTimestamp || nextAir || null;
-                }
-
+                const calculatedAiringAt = item.airingAt || startTimestamp || nextAir || null;
                 const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (startTimestamp || '');
 
                 return {
@@ -2697,7 +2641,17 @@ async function fetchSeasonalLineup(force = false) {
                     streamingPlatforms: getSeasonalStreamingPlatforms(media)
                 };
             })
-            .filter((media) => ['TV', 'TV_SHORT', 'ONA', 'MOVIE', 'OVA', 'SPECIAL'].includes(String(media.format || '').toUpperCase()))
+            .filter((media) => {
+                const format = String(media.format || '').toUpperCase();
+                if (seasonalFilters.format !== 'all') {
+                    if (seasonalFilters.format === 'tv') {
+                        if (format !== 'TV' && format !== 'TV_SHORT') return false;
+                    } else if (format !== seasonalFilters.format.toUpperCase()) {
+                        return false;
+                    }
+                }
+                return ['TV', 'TV_SHORT', 'ONA', 'MOVIE', 'OVA', 'SPECIAL'].includes(format);
+            })
             .sort((a, b) => {
                 const aTime = a.calculatedAiringAt || Number.MAX_SAFE_INTEGER;
                 const bTime = b.calculatedAiringAt || Number.MAX_SAFE_INTEGER;
