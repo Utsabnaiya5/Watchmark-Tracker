@@ -2920,16 +2920,14 @@ function renderSeasonalLineup(cache) {
         // 3. Platform Filter
         if (!seasonalFilters.platforms.includes('all')) {
             const platforms = media.streamingPlatforms || [];
-            if (platforms.length > 0) {
-                const isSupported = platforms.some((platform) => {
-                    let key = platform.key;
-                    if (key === 'crunchyroll-short') key = 'crunchyroll';
-                    if (key === 'netflix-short') key = 'netflix';
-                    if (key === 'iqiyi-short') key = 'iqiyi';
-                    return seasonalFilters.platforms.includes(key);
-                });
-                if (!isSupported) return false;
-            }
+            const isSupported = platforms.some((platform) => {
+                let key = platform.key;
+                if (key === 'crunchyroll-short') key = 'crunchyroll';
+                if (key === 'netflix-short') key = 'netflix';
+                if (key === 'iqiyi-short') key = 'iqiyi';
+                return seasonalFilters.platforms.includes(key);
+            });
+            if (!isSupported) return false;
         }
 
         // 4. Content / Mature Filter (16+ only / exclude Kids)
