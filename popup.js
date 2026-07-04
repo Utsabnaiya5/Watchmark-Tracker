@@ -677,12 +677,12 @@ let seasonalRemovedIds = new Set();
 let seasonalFilters = {
     scope: 'all',
     format: 'all',
-    platforms: ['all', 'crunchyroll', 'netflix', 'hidive', 'disney', 'prime'],
+    platforms: ['all', 'crunchyroll', 'netflix', 'hidive', 'disney', 'prime', 'tencent', 'oceanveil'],
     matureOnly: false
 };
 let auditLogExpanded = false;
 const pillDebugState = new Map();
-let pillDebugLogTimer = null;
+const pillDebugLogTimer = null;
 let latestSyncPhase = '';
 const loaderContainer = document.getElementById('loader-container');
 
@@ -691,8 +691,12 @@ chrome.storage.local.get([SEASONAL_PLANNED_IDS_KEY, SEASONAL_FILTERS_KEY], (data
     seasonalPlannedIds = new Set(ids.map((id) => String(id)).filter(Boolean));
     if (data?.[SEASONAL_FILTERS_KEY]) {
         seasonalFilters = { ...seasonalFilters, ...data[SEASONAL_FILTERS_KEY] };
-        // Migration: if they have all 5 standard platforms checked, make sure 'all' is also checked
-        const allPlatformsList = ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime'];
+        const allPlatformsList = ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime', 'tencent', 'oceanveil'];
+        if (seasonalFilters.platforms.includes('all')) {
+            allPlatformsList.forEach(p => {
+                if (!seasonalFilters.platforms.includes(p)) seasonalFilters.platforms.push(p);
+            });
+        }
         const hasAllIndiv = allPlatformsList.every(p => seasonalFilters.platforms.includes(p));
         if (hasAllIndiv && !seasonalFilters.platforms.includes('all')) {
             seasonalFilters.platforms.push('all');
@@ -2481,7 +2485,9 @@ const SEASONAL_PLATFORM_META = [
     { key: 'tubi', match: /tubi/i, icon: 'icons/icons8-tubi.svg', short: 'TB', name: 'Tubi' },
     { key: 'peacock', match: /peacock/i, icon: 'icons/peacock-seeklogo.png', short: 'PK', name: 'Peacock' },
     { key: 'max', match: /\bmax\b|hbo max/i, icon: 'icons/HBO_Max_(2025).svg', short: 'MX', name: 'Max' },
-    { key: 'iqiyi', match: /iqiyi|iq\.com/i, icon: 'icons/IQ.svg', short: 'IQ', name: 'iQIYI' }
+    { key: 'iqiyi', match: /iqiyi|iq\.com/i, icon: 'icons/IQ.svg', short: 'IQ', name: 'iQIYI' },
+    { key: 'tencent', match: /tencent|wetv/i, icon: 'icons/tencent-video-icon-seeklogo.svg', short: 'TC', name: 'Tencent Video' },
+    { key: 'oceanveil', match: /oceanveil|ocean\s*veil|ocen\s*veil/i, icon: 'icons/Ocen-Veil.png', short: 'OV', name: 'OceanVeil' }
 ];
 
 function getPlatformMeta(value) {
@@ -2996,6 +3002,9 @@ function renderSeasonalLineup(cache) {
                         platformKey = 'netflix-short';
                     } else if (platform.key === 'iqiyi') {
                         platformKey = 'iqiyi-short';
+                    } else if (platform.key === 'tencent') {
+                        iconUrl = 'icons/tencent-video-icon-small logo.png';
+                        platformKey = 'tencent-short';
                     }
                 } else {
                     if (platform.key === 'crunchyroll') {
@@ -3004,6 +3013,9 @@ function renderSeasonalLineup(cache) {
                     } else if (platform.key === 'netflix') {
                         iconUrl = 'icons/netflix long.svg';
                         platformKey = 'netflix';
+                    } else if (platform.key === 'tencent') {
+                        iconUrl = 'icons/tencent-video-icon-seeklogo.svg';
+                        platformKey = 'tencent';
                     }
                 }
                 const customPlatform = { ...platform, icon: iconUrl, key: platformKey };
@@ -3280,6 +3292,9 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
         } else if (platform.key === 'iqiyi' || platform.key === 'iqiyi-short') {
             iconUrl = 'icons/IQ.svg';
             platformKey = 'iqiyi';
+        } else if (platform.key === 'tencent' || platform.key === 'tencent-short') {
+            iconUrl = 'icons/tencent-video-icon-seeklogo.svg';
+            platformKey = 'tencent';
         }
         return { ...platform, icon: iconUrl, key: platformKey };
     });
@@ -3812,7 +3827,7 @@ seasonalFilterDropdown?.addEventListener('change', (event) => {
 
     if (input.getAttribute('data-filter-type') === 'platform') {
         const val = input.getAttribute('data-value');
-        const allPlatformsList = ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime'];
+        const allPlatformsList = ['crunchyroll', 'netflix', 'hidive', 'disney', 'prime', 'tencent', 'oceanveil'];
         if (val === 'all') {
             if (input.checked) {
                 seasonalFilters.platforms = ['all', ...allPlatformsList];
