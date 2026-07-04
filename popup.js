@@ -2606,6 +2606,7 @@ async function fetchSeasonalLineup(force = false) {
                     status
                     episodes
                     genres
+                    tags { name }
                     popularity
                     startDate { year month day }
                     coverImage { large extraLarge color }
