@@ -3064,11 +3064,43 @@
 
         .seasonal-platforms {
             display: flex;
-            gap: 9px;
             align-items: center;
             justify-content: center;
             min-height: 22px;
             overflow: hidden;
+            width: 100%;
+            position: relative;
+        }
+
+        .seasonal-platforms-track {
+            display: flex;
+            gap: 9px;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .seasonal-platforms.has-marquee {
+            justify-content: flex-start;
+        }
+
+        .seasonal-platforms.has-marquee .seasonal-platforms-track.infinite-marquee {
+            justify-content: flex-start;
+            width: max-content;
+            animation: platforms-infinite-marquee 10s linear infinite;
+        }
+
+        .seasonal-platforms.has-marquee:hover .seasonal-platforms-track.infinite-marquee {
+            animation-play-state: paused;
+        }
+
+        @keyframes platforms-infinite-marquee {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(-50%);
+            }
         }
 
         .seasonal-platform-icon {

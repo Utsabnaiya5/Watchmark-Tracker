@@ -2989,7 +2989,8 @@ function renderSeasonalLineup(cache) {
         const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
         const platforms = media.streamingPlatforms || [];
         const useShort = platforms.length > 1;
-        const platformIcons = platforms.length > 0
+        const hasMarquee = platforms.length > 3;
+        const platformIconsList = platforms.length > 0
             ? platforms.map((platform) => {
                 let iconUrl = platform.icon;
                 let platformKey = platform.key;
@@ -3022,6 +3023,11 @@ function renderSeasonalLineup(cache) {
                 return renderPlatformIcon(customPlatform);
             }).join('')
             : '<span class="seasonal-platform-icon seasonal-platform-default" title="Streaming TBA">?</span>';
+
+        const platformIconsHtml = hasMarquee
+            ? `<div class="seasonal-platforms-track infinite-marquee">${platformIconsList + platformIconsList}</div>`
+            : `<div class="seasonal-platforms-track">${platformIconsList}</div>`;
+
         const nowSec = Math.floor(Date.now() / 1000);
         const nextAir = Number(media.nextAiringEpisode?.airingAt);
         const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (media.startTimestamp || '');
@@ -3037,7 +3043,7 @@ function renderSeasonalLineup(cache) {
                 <div class="seasonal-card-body">
                     <div class="seasonal-card-title">${escapeHtml(title)}</div>
                     <div class="seasonal-card-countdown" data-countdown-at="${cardCountdownAt}" data-countdown-mode="compact" ${episode ? `data-episode-number="${episode}"` : ''}>${escapeHtml(initialText)}</div>
-                    <div class="seasonal-platforms">${platformIcons}</div>
+                    <div class="seasonal-platforms${hasMarquee ? ' has-marquee' : ''}">${platformIconsHtml}</div>
                 </div>
             </article>
         `;
