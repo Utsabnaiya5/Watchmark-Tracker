@@ -3026,7 +3026,7 @@ function renderSeasonalLineup(cache) {
 
         const platformIconsHtml = hasMarquee
             ? `<div class="seasonal-platforms-track infinite-marquee">${platformIconsList + platformIconsList}</div>`
-            : `<div class="seasonal-platforms-track">${platformIconsList}</div>`;
+            : platformIconsList;
 
         const nowSec = Math.floor(Date.now() / 1000);
         const nextAir = Number(media.nextAiringEpisode?.airingAt);
