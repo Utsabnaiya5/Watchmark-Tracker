@@ -3015,6 +3015,9 @@ function renderSeasonalLineup(cache) {
         const nowSec = Math.floor(Date.now() / 1000);
         const nextAir = Number(media.nextAiringEpisode?.airingAt);
         const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (media.startTimestamp || '');
+        const episode = media.calculatedEpisode || media.nextAiringEpisode?.episode || null;
+        const countdownText = formatSeasonalCountdownCompact(cardCountdownAt);
+        const initialText = episode ? `Ep ${episode} • ${countdownText}` : countdownText;
 
         return `
             <article class="seasonal-card" data-seasonal-id="${media.id}">
@@ -3023,7 +3026,7 @@ function renderSeasonalLineup(cache) {
                 </div>
                 <div class="seasonal-card-body">
                     <div class="seasonal-card-title">${escapeHtml(title)}</div>
-                    <div class="seasonal-card-countdown" data-countdown-at="${cardCountdownAt}" data-countdown-mode="compact">${escapeHtml(formatSeasonalCountdownCompact(cardCountdownAt))}</div>
+                    <div class="seasonal-card-countdown" data-countdown-at="${cardCountdownAt}" data-countdown-mode="compact" ${episode ? `data-episode-number="${episode}"` : ''}>${escapeHtml(initialText)}</div>
                     <div class="seasonal-platforms">${platformIcons}</div>
                 </div>
             </article>
@@ -3262,6 +3265,7 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
     const format = String(media.format || scheduleAnime?.mediaTypes?.[0]?.name || 'TBA').replace(/_/g, ' ');
     const description = cleanAniListDescription(media.description || scheduleAnime?.description);
     const genres = Array.isArray(media.genres) && media.genres.length > 0 ? media.genres.slice(0, 8) : [];
+    const episode = media.calculatedEpisode || media.nextAiringEpisode?.episode || null;
     const streamPlatforms = [
         ...(getAnimeScheduleStreamPlatforms(scheduleAnime) || []),
         ...(media.streamingPlatforms || [])
@@ -3342,11 +3346,11 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
                             <div class="specs-values">${escapeHtml(expected)}</div>
                         </div>
                     </div>
-                    <div class="seasonal-countdown" data-countdown-at="${focusCountdownAt || ''}">
+                    <div class="seasonal-countdown" data-countdown-at="${focusCountdownAt || ''}" ${episode ? `data-episode-number="${episode}"` : ''}>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                             <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
                         </svg>
-                        ${escapeHtml(formatSeasonalCountdown(focusCountdownAt))}
+                        ${episode ? `Ep ${episode} • ` : ''}${escapeHtml(formatSeasonalCountdown(focusCountdownAt))}
                     </div>
                 </div>
 
@@ -3468,14 +3472,18 @@ function updateSeasonalCountdowns() {
     const now = Date.now();
     [seasonalGrid, seasonalFocus].filter(Boolean).forEach((root) => root.querySelectorAll('[data-countdown-at]').forEach((node) => {
         if (node.dataset.countdownMode === 'compact') {
-            node.innerText = formatSeasonalCountdownCompact(node.dataset.countdownAt, now);
+            const countdownText = formatSeasonalCountdownCompact(node.dataset.countdownAt, now);
+            const ep = node.dataset.episodeNumber;
+            node.innerText = ep ? `Ep ${ep} • ${countdownText}` : countdownText;
         } else {
             const text = formatSeasonalCountdown(node.dataset.countdownAt, now);
+            const ep = node.dataset.episodeNumber;
+            const prefix = ep ? `Ep ${ep} • ` : '';
             node.innerHTML = `
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                     <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                ${text}
+                ${prefix}${text}
             `;
         }
     }));
