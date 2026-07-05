@@ -2461,6 +2461,24 @@ function formatSeasonalCountdownCompact(value, nowMs = Date.now()) {
     return `${days}d ${hours}h ${minutes}m ${secs}s`;
 }
 
+function getEpisodeLabel(episode, countdownAt) {
+    const epNum = Number(episode);
+    if (!epNum || epNum <= 1) {
+        if (!countdownAt) return 'Upcoming';
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (countdownAt > nowSec) {
+            const targetDate = new Date(countdownAt * 1000);
+            const today = new Date();
+            const isToday = targetDate.getDate() === today.getDate() &&
+                            targetDate.getMonth() === today.getMonth() &&
+                            targetDate.getFullYear() === today.getFullYear();
+            return isToday ? 'Dropping Today' : 'Premiering';
+        }
+        return 'Upcoming';
+    }
+    return `Episode ${epNum}`;
+}
+
 function formatSeasonalGroupDate(value) {
     const seconds = Number(value);
     if (!Number.isFinite(seconds) || seconds <= 0) return 'Date TBA';
@@ -3033,7 +3051,7 @@ function renderSeasonalLineup(cache) {
         const cardCountdownAt = (nextAir && nextAir > nowSec) ? nextAir : (media.startTimestamp || '');
         const episode = media.calculatedEpisode || media.nextAiringEpisode?.episode || null;
         const countdownText = formatSeasonalCountdownCompact(cardCountdownAt);
-        const initialText = episode ? `Ep ${episode} • ${countdownText}` : countdownText;
+        const epLabel = getEpisodeLabel(episode, cardCountdownAt);
 
         return `
             <article class="seasonal-card" data-seasonal-id="${media.id}">
@@ -3042,7 +3060,10 @@ function renderSeasonalLineup(cache) {
                 </div>
                 <div class="seasonal-card-body">
                     <div class="seasonal-card-title">${escapeHtml(title)}</div>
-                    <div class="seasonal-card-countdown" data-countdown-at="${cardCountdownAt}" data-countdown-mode="compact" ${episode ? `data-episode-number="${episode}"` : ''}>${escapeHtml(initialText)}</div>
+                    <div class="seasonal-card-countdown" data-countdown-at="${cardCountdownAt}" data-countdown-mode="compact" ${episode ? `data-episode-number="${episode}"` : ''}>
+                        <div class="seasonal-card-episode">${escapeHtml(epLabel)}</div>
+                        <div class="seasonal-card-timer">${escapeHtml(countdownText)}</div>
+                    </div>
                     <div class="seasonal-platforms${hasMarquee ? ' has-marquee' : ''}">${platformIconsHtml}</div>
                 </div>
             </article>
@@ -3369,7 +3390,7 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                             <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
                         </svg>
-                        ${episode ? `Ep ${episode} • ` : ''}${escapeHtml(formatSeasonalCountdown(focusCountdownAt))}
+                        ${getEpisodeLabel(episode, focusCountdownAt) ? `${getEpisodeLabel(episode, focusCountdownAt)} • ` : ''}${escapeHtml(formatSeasonalCountdown(focusCountdownAt))}
                     </div>
                 </div>
 
@@ -3490,14 +3511,26 @@ function updateSeasonalCountdowns() {
     if (!seasonalGrid && !seasonalFocus) return;
     const now = Date.now();
     [seasonalGrid, seasonalFocus].filter(Boolean).forEach((root) => root.querySelectorAll('[data-countdown-at]').forEach((node) => {
+        const countdownAt = Number(node.dataset.countdownAt) || 0;
         if (node.dataset.countdownMode === 'compact') {
-            const countdownText = formatSeasonalCountdownCompact(node.dataset.countdownAt, now);
-            const ep = node.dataset.episodeNumber;
-            node.innerText = ep ? `Ep ${ep} • ${countdownText}` : countdownText;
+            const countdownText = formatSeasonalCountdownCompact(countdownAt, now);
+            const timerNode = node.querySelector('.seasonal-card-timer');
+            if (timerNode) {
+                timerNode.innerText = countdownText;
+                const epNode = node.querySelector('.seasonal-card-episode');
+                if (epNode) {
+                    const ep = node.dataset.episodeNumber;
+                    epNode.innerText = getEpisodeLabel(ep, countdownAt);
+                }
+            } else {
+                const ep = node.dataset.episodeNumber;
+                node.innerText = ep ? `Ep ${ep} • ${countdownText}` : countdownText;
+            }
         } else {
-            const text = formatSeasonalCountdown(node.dataset.countdownAt, now);
+            const text = formatSeasonalCountdown(countdownAt, now);
             const ep = node.dataset.episodeNumber;
-            const prefix = ep ? `Ep ${ep} • ` : '';
+            const epLabel = getEpisodeLabel(ep, countdownAt);
+            const prefix = epLabel ? `${epLabel} • ` : '';
             node.innerHTML = `
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; margin-right:4px;">
                     <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
