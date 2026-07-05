@@ -1645,13 +1645,20 @@ function getTaskLocalWatchedProgress(task, animeData) {
     if (!task || !animeData) return null;
     const total = getFiniteEpisodeNumber(animeData.total_eps);
     const relWatched = getFiniteEpisodeNumber(task.progress?.watchedRel);
-    if (relWatched !== null && relWatched >= 0 && (total === null || total <= 0 || relWatched <= total)) {
+    const absWatched = getFiniteEpisodeNumber(task.progress?.watchedAbs);
+    const offset = Number(animeData.offset);
+    const hasOffset = Number.isFinite(offset);
+
+    // If we have an offset and the relative watched episode number matches the absolute one,
+    // it is highly likely that Crunchyroll is returning the absolute number in both fields.
+    // In this case, we should bypass the direct relWatched return and apply the offset.
+    const isRelLikelyAbs = hasOffset && absWatched !== null && relWatched === absWatched;
+
+    if (!isRelLikelyAbs && relWatched !== null && relWatched >= 0 && (total === null || total <= 0 || relWatched <= total)) {
         return relWatched;
     }
 
-    const absWatched = getFiniteEpisodeNumber(task.progress?.watchedAbs);
-    const offset = Number(animeData.offset);
-    if (absWatched !== null && Number.isFinite(offset)) {
+    if (absWatched !== null && hasOffset) {
         const localWatched = Math.max(0, absWatched - offset);
         if (total === null || total <= 0 || localWatched <= total) return localWatched;
     }
