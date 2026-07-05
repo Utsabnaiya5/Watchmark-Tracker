@@ -2684,13 +2684,16 @@ async function fetchSeasonalLineup(force = false) {
                 const nextAir = Number(media?.nextAiringEpisode?.airingAt);
                 const nowSec = Math.floor(Date.now() / 1000);
 
+                const hasFutureNextAir = nextAir && nextAir > nowSec;
                 const matchingRow = timetableRows.find(row => timetableRowMatchesMedia(row, media));
                 let calculatedAiringAt = null;
                 let calculatedEpisode = null;
 
                 if (matchingRow) {
                     calculatedAiringAt = Math.floor(Date.parse(matchingRow.episodeDate) / 1000) || item.airingAt || startTimestamp || nextAir || null;
-                    calculatedEpisode = matchingRow.episodeNumber || media?.nextAiringEpisode?.episode || null;
+                    calculatedEpisode = (hasFutureNextAir && media?.nextAiringEpisode?.episode)
+                        ? media.nextAiringEpisode.episode
+                        : (matchingRow.episodeNumber || media?.nextAiringEpisode?.episode || null);
                 } else {
                     calculatedAiringAt = item.airingAt || startTimestamp || nextAir || null;
                     calculatedEpisode = media?.nextAiringEpisode?.episode || null;
