@@ -16,7 +16,7 @@ It is built for people who watch across seasons, specials, OVAs, movies, and mes
 
 ## Current Version
 
-`2.1.6`
+`2.5.8`
 
 ## Manual Installation
 

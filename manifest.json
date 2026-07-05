@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Watchmark: Tracker",
-  "version": "2.5.7",
+  "version": "2.5.8",
   "description": "This extension can effectively auto-track and sync users' watch history or watchlist directly to MAL and AniList.",
   "icons": {
     "16": "icons/icon16.png",
