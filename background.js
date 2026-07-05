@@ -4619,7 +4619,8 @@ function findCrunchyrollIdentityEntry(baseUniqueKey, rawSeriesId, seasonNum, pro
         if (!Number.isFinite(localEpisode) || localEpisode < 0) continue;
 
         const totalEpisodes = Number(entry.total_eps);
-        if (Number.isFinite(totalEpisodes) && totalEpisodes > 0 && localEpisode > totalEpisodes) continue;
+        const hasValidOffset = Number.isFinite(Number(entry.offset));
+        if (hasValidOffset && Number.isFinite(totalEpisodes) && totalEpisodes > 0 && localEpisode > totalEpisodes) continue;
 
         const score = (sameBaseKey ? 1000 : 0)
             + (sameSeries ? 500 : 0)
