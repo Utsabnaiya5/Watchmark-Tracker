@@ -2487,7 +2487,7 @@ const SEASONAL_PLATFORM_META = [
     { key: 'max', match: /\bmax\b|hbo max/i, icon: 'icons/HBO_Max_(2025).svg', short: 'MX', name: 'Max' },
     { key: 'iqiyi', match: /iqiyi|iq\.com/i, icon: 'icons/IQ.svg', short: 'IQ', name: 'iQIYI' },
     { key: 'tencent', match: /tencent|wetv/i, icon: 'icons/tencent-video-icon-seeklogo.svg', short: 'TC', name: 'Tencent Video' },
-    { key: 'oceanveil', match: /oceanveil|ocean\s*veil|ocen\s*veil/i, icon: 'icons/Ocen-Veil.png', short: 'OV', name: 'OceanVeil' }
+    { key: 'oceanveil', match: /oceanveil|ocean\s*veil|ocen\s*veil/i, icon: 'icons/Ocen-Veil.svg', short: 'OV', name: 'OceanVeil' }
 ];
 
 function getPlatformMeta(value) {
