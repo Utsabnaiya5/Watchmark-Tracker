@@ -34,6 +34,11 @@
       fill: #FFFFFF;
       font-size: 34px;
     }
+    @media (prefers-color-scheme: light) {
+      .brand-text {
+        fill: #333333;
+      }
+    }
   </style>
-  <text x="65" y="41" class="brand-text">Tencent Video</text>
+  <text x="59" y="38" class="brand-text">Tencent Video</text>
 </svg>
