@@ -7412,7 +7412,9 @@ async function startQueueWorker(options = {}) {
 
         if (animeData.needs_offset_calc) {
             animeData.cr_eps = crWatched;
-            if (normalizedTaskWatched !== null) {
+            // If the normalized task watched progress is null or matches the raw absolute watched count,
+            // it means absolute numbering is active, and we must calculate the offset using the user's progress.
+            if (normalizedTaskWatched !== null && normalizedTaskWatched !== crWatched) {
                 animeData.offset = crWatched - normalizedTaskWatched;
                 animeData.eps = normalizedTaskWatched;
                 finalWatched = normalizedTaskWatched;
