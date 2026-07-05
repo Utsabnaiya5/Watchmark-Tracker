@@ -2723,7 +2723,8 @@
             stroke-width: 2.4;
         }
 
-        .seasonal-filter-btn:hover, .seasonal-filter-btn.active {
+        .seasonal-filter-btn:hover,
+        .seasonal-filter-btn.active {
             transform: scale(1.1);
             border-color: var(--cr-orange);
             color: var(--cr-orange);
@@ -2757,13 +2758,16 @@
         .seasonal-filter-dropdown::-webkit-scrollbar {
             width: 5px;
         }
+
         .seasonal-filter-dropdown::-webkit-scrollbar-track {
             background: transparent;
         }
+
         .seasonal-filter-dropdown::-webkit-scrollbar-thumb {
             background: rgba(255, 255, 255, 0.1);
             border-radius: 99px;
         }
+
         .seasonal-filter-dropdown::-webkit-scrollbar-thumb:hover {
             background: rgba(255, 255, 255, 0.25);
         }
@@ -3099,11 +3103,15 @@
         }
 
         @keyframes platforms-slide {
-            0%, 20% {
+
+            0%,
+            20% {
                 transform: translateX(0);
                 left: 0;
             }
-            80%, 100% {
+
+            80%,
+            100% {
                 transform: translateX(-100%);
                 left: 100%;
             }
@@ -3274,19 +3282,14 @@
         }
 
         .seasonal-sheet-hero {
-            display: flex;
-            align-items: center;
-            justify-content: center;
             min-height: 0;
             background: #111318;
-            overflow: hidden;
         }
 
         .seasonal-focus-poster {
             width: 100%;
-            height: auto;
-            aspect-ratio: 1 / 1.4;
-            object-fit: cover;
+            height: 100%;
+            object-fit: fill;
             background: #111318;
         }
 
@@ -7144,7 +7147,8 @@
             <div id="search-modal" class="detail-modal override-theme" aria-hidden="true" inert>
                 <div class="modal-header" style="position:relative; z-index:2;">
                     <div class="form-title" id="search-modal-title" style="flex:1; text-align:left; color: #fff;">
-                        <span>Manual</span> Search</div>
+                        <span>Manual</span> Search
+                    </div>
                     <button class="modal-close" id="search-modal-close">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"

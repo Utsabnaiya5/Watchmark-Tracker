@@ -2986,7 +2986,7 @@ function renderSeasonalLineup(cache) {
             <div class="seasonal-card-row">
                 ${group.items.map((media) => {
         const title = media.title?.english || media.title?.romaji || 'Untitled';
-        const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
+        const cover = media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
         const platforms = media.streamingPlatforms || [];
         const useShort = platforms.length > 1;
         const hasMarquee = platforms.length > 3;
@@ -3275,7 +3275,7 @@ function renderSeasonalFocus(media, scheduleAnime = null, syncMemory = {}) {
     const entry = getSyncMemoryEntryForMedia(media, syncMemory);
     const isPlanned = (isSeasonalPlanned(media.id) || entry) && !seasonalRemovedIds.has(getSeasonalPlanKey(media.id));
     const title = media.title?.english || media.title?.romaji || 'Untitled';
-    const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
+    const cover = media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
     const studio = media.studios?.nodes?.[0]?.name || scheduleAnime?.studios?.[0]?.name || 'Studio TBA';
     const expected = media.episodes || scheduleAnime?.episodes ? `${media.episodes || scheduleAnime.episodes} episodes` : 'Episode count TBA';
     const format = String(media.format || scheduleAnime?.mediaTypes?.[0]?.name || 'TBA').replace(/_/g, ' ');
