@@ -3248,7 +3248,7 @@
             bottom: 10px;
             height: calc(100% - 20px);
             display: grid;
-            grid-template-columns: 230px minmax(0, 1fr);
+            grid-template-columns: 250px minmax(0, 1fr);
             min-height: 0;
             border: 1px solid rgba(244, 117, 33, 0.5);
             border-radius: 14px;
@@ -3977,12 +3977,14 @@
 
         .netflix-platforms-row {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             margin-top: 6px;
         }
 
         .netflix-platforms-row .platform-badge {
-            flex: 1;
+            flex: 0 0 calc((100% - 16px) / 3);
+            box-sizing: border-box;
             justify-content: center;
             padding: 6px 10px;
             font-size: 10px;
