@@ -3893,13 +3893,33 @@ function extractWatchProgress(item, meta) {
         || epTitleStr.includes('recap')
         || isCrunchyrollSpecialMeta(meta, item);
 
-    let parsedAbs = parseCrunchyrollEpisodeNumber(meta);
-    if (parsedAbs === null) parsedAbs = 1;
+    const parseEpisodeField = (value) => {
+        if (value === null || value === undefined || String(value).trim() === '') return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+    };
 
-    let absEps = parsedAbs;
-    const relSource = meta?.episode_number ?? meta?.episode ?? absEps;
-    let relEps = parseInt(relSource, 10);
-    if (isNaN(relEps)) relEps = absEps;
+    const seq = parseEpisodeField(meta?.sequence_number);
+    const epNum = parseEpisodeField(meta?.episode_number) ?? parseEpisodeField(meta?.episode);
+
+    let absEps = 1;
+    let relEps = 1;
+
+    if (seq !== null && seq > 0 && epNum !== null && epNum > 0) {
+        if (seq !== epNum) {
+            absEps = Math.max(seq, epNum);
+            relEps = Math.min(seq, epNum);
+        } else {
+            absEps = seq;
+            relEps = seq;
+        }
+    } else if (seq !== null && seq > 0) {
+        absEps = seq;
+        relEps = seq;
+    } else if (epNum !== null && epNum > 0) {
+        absEps = epNum;
+        relEps = epNum;
+    }
 
     const playhead = item.playhead || 0;
     const isNew = item.new || false;
