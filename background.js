@@ -1659,7 +1659,7 @@ function getTaskLocalWatchedProgress(task, animeData) {
     }
 
     if (absWatched !== null && hasOffset) {
-        const localWatched = Math.max(0, absWatched - offset);
+        const localWatched = absWatched <= offset ? absWatched : Math.max(0, absWatched - offset);
         if (total === null || total <= 0 || localWatched <= total) return localWatched;
     }
 
@@ -4591,7 +4591,7 @@ function findCrunchyrollIdentityEntry(baseUniqueKey, rawSeriesId, seasonNum, pro
         if (Number.isFinite(offset) && watchedEpisodeCandidates.length > 0) {
             const totalEpisodes = Number(entry.total_eps);
             const localCandidates = watchedEpisodeCandidates
-                .map((absoluteEpisode) => absoluteEpisode - offset)
+                .map((absoluteEpisode) => absoluteEpisode <= offset ? absoluteEpisode : absoluteEpisode - offset)
                 .filter((episode) => {
                     if (!Number.isFinite(episode) || episode < 0) return false;
                     return !Number.isFinite(totalEpisodes) || totalEpisodes <= 0 || episode <= totalEpisodes;
@@ -4606,7 +4606,7 @@ function findCrunchyrollIdentityEntry(baseUniqueKey, rawSeriesId, seasonNum, pro
         if (!Number.isFinite(localEpisode) && Number.isFinite(offset) && identityEpisodeCandidates.length > 0) {
             const totalEpisodes = Number(entry.total_eps);
             const identityCandidates = identityEpisodeCandidates
-                .map((absoluteEpisode) => absoluteEpisode - offset)
+                .map((absoluteEpisode) => absoluteEpisode <= offset ? absoluteEpisode : absoluteEpisode - offset)
                 .filter((episode) => {
                     if (!Number.isFinite(episode) || episode < 0) return false;
                     return !Number.isFinite(totalEpisodes) || totalEpisodes <= 0 || episode <= totalEpisodes;
