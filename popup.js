@@ -4348,7 +4348,7 @@ function closeDetailModalFromUser(event) {
 modalCloseBtn.addEventListener('pointerdown', closeDetailModalFromUser);
 
 modalEpsInput.addEventListener('input', (e) => {
-    btnSaveEps.style.display = 'block';
+    btnSaveEps.style.display = 'inline-flex';
 
     if (e.target.value.length > 2) {
         e.target.style.fontSize = '16px';
@@ -4364,7 +4364,7 @@ btnSaveEps.addEventListener('click', () => {
     const newEps = parseInt(modalEpsInput.value, 10);
 
     if (newEps >= 0) {
-        btnSaveEps.innerText = '...';
+        btnSaveEps.innerHTML = '<span class="save-btn-loader"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>';
         chrome.runtime.sendMessage({
             action: "update_episodes",
             series_id: currentActivePill.series_id,

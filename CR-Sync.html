@@ -6144,6 +6144,8 @@
 
         .ep-save-btn {
             display: none;
+            align-items: center;
+            justify-content: center;
             background: var(--cr-orange);
             color: white;
             border: none;
@@ -6153,7 +6155,46 @@
             padding: 4px 8px;
             cursor: pointer;
             margin-left: 5px;
+            min-width: 44px;
+            height: 22px;
+            box-sizing: border-box;
         }
+
+        .save-btn-loader {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2.5px;
+            width: 26px;
+            height: 10px;
+        }
+
+        .save-btn-loader .dot {
+            width: 3.5px;
+            height: 3.5px;
+            background-color: currentColor;
+            border-radius: 50%;
+            display: inline-block;
+            animation: save-btn-bounce 1.2s infinite ease-in-out both;
+        }
+
+        .save-btn-loader .dot:nth-child(1) {
+            animation-delay: -0.3s;
+        }
+
+        .save-btn-loader .dot:nth-child(2) {
+            animation-delay: -0.15s;
+        }
+
+        @keyframes save-btn-bounce {
+            0%, 80%, 100% {
+                transform: translateY(0);
+            }
+            40% {
+                transform: translateY(-3.5px);
+            }
+        }
+
 
         [data-theme="light"] #visual-theme-section {
             display: none;
