@@ -10589,7 +10589,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             broadcastToPopup("LIVE_TRACKING_TICK", { anime: activeTrackingState.animeData, currentEp: activeTrackingState.eps, currentTime: activeTrackingState.currentTime, duration: activeTrackingState.duration, percentage: percentage, hasUpdatedMal: activeTrackingState.hasUpdatedMal });
         }
 
-        if (percentage >= autoCompletionThreshold && !activeTrackingState.hasUpdatedMal && activeTrackingState.animeData && activeTrackingState.animeData.status !== 'select' && (activeTrackingState.malId || activeTrackingState.anilistId) && Date.now() > activeTrackingState.lockedUntil) {
+        const thresholdToUse = autoCompletionThreshold === 100 ? 99 : autoCompletionThreshold;
+        if (percentage >= thresholdToUse && !activeTrackingState.hasUpdatedMal && activeTrackingState.animeData && activeTrackingState.animeData.status !== 'select' && (activeTrackingState.malId || activeTrackingState.anilistId) && Date.now() > activeTrackingState.lockedUntil) {
             activeTrackingState.hasUpdatedMal = true;
 
             const currentEpisode = getFiniteEpisodeNumber(activeTrackingState.currentEpisode);

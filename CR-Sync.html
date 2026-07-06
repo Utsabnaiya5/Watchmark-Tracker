@@ -2723,7 +2723,8 @@
             stroke-width: 2.4;
         }
 
-        .seasonal-filter-btn:hover, .seasonal-filter-btn.active {
+        .seasonal-filter-btn:hover,
+        .seasonal-filter-btn.active {
             transform: scale(1.1);
             border-color: var(--cr-orange);
             color: var(--cr-orange);
@@ -2757,13 +2758,16 @@
         .seasonal-filter-dropdown::-webkit-scrollbar {
             width: 5px;
         }
+
         .seasonal-filter-dropdown::-webkit-scrollbar-track {
             background: transparent;
         }
+
         .seasonal-filter-dropdown::-webkit-scrollbar-thumb {
             background: rgba(255, 255, 255, 0.1);
             border-radius: 99px;
         }
+
         .seasonal-filter-dropdown::-webkit-scrollbar-thumb:hover {
             background: rgba(255, 255, 255, 0.25);
         }
@@ -3099,11 +3103,15 @@
         }
 
         @keyframes platforms-slide {
-            0%, 20% {
+
+            0%,
+            20% {
                 transform: translateX(0);
                 left: 0;
             }
-            80%, 100% {
+
+            80%,
+            100% {
                 transform: translateX(-100%);
                 left: 100%;
             }
@@ -6187,9 +6195,13 @@
         }
 
         @keyframes save-btn-bounce {
-            0%, 80%, 100% {
+
+            0%,
+            80%,
+            100% {
                 transform: translateY(0);
             }
+
             40% {
                 transform: translateY(-3.5px);
             }
@@ -6603,7 +6615,8 @@
                             <div style="font-size: 14px; font-weight: 700;">Episode Completion Status</div>
                             <div
                                 style="font-size: 11px; color: var(--text-muted); margin-top: 4px; margin-bottom: 10px;">
-                                Select when a progress should be updated on your tracking accounts during live sync
+                                Set the playback percentage required to automatically update an episode as watched on
+                                your accounts
                             </div>
                             <div class="settings-dropdown" id="auto-completion-dropdown">
                                 <button id="auto-completion-trigger" class="settings-dropdown-trigger" type="button"
@@ -6617,14 +6630,10 @@
                                     </svg>
                                 </button>
                                 <div class="settings-dropdown-menu" id="auto-completion-menu">
-                                    <button class="settings-dropdown-option active" data-value="80" type="button">80% of
-                                        the episode</button>
-                                    <button class="settings-dropdown-option" data-value="30" type="button">30% of the
-                                        episode</button>
-                                    <button class="settings-dropdown-option" data-value="50" type="button">50% of the
-                                        episode</button>
-                                    <button class="settings-dropdown-option" data-value="0"
-                                        type="button">Instant</button>
+                                    <button class="settings-dropdown-option active" data-value="80" type="button">80% of the episode (Recommended)</button>
+                                    <button class="settings-dropdown-option" data-value="100" type="button">100% of the episode</button>
+                                    <button class="settings-dropdown-option" data-value="50" type="button">50% of the episode</button>
+                                    <button class="settings-dropdown-option" data-value="0" type="button">Instant</button>
                                 </div>
                             </div>
                         </div>
@@ -6634,7 +6643,7 @@
                             <div style="font-size: 14px; font-weight: 700;">New Episode Alert</div>
                             <div
                                 style="font-size: 11px; color: var(--text-muted); margin-top: 4px; margin-bottom: 10px;">
-                                Choose when the NEW EP badge should appear</div>
+                                Choose which source should be used to alert you when a new episode drops</div>
                             <div class="settings-dropdown" id="new-episode-alert-dropdown">
                                 <button id="new-episode-alert-trigger" class="settings-dropdown-trigger" type="button"
                                     aria-expanded="false">
@@ -6678,7 +6687,7 @@
                             <div style="font-size: 14px; font-weight: 700;">Statistics Source</div>
                             <div
                                 style="font-size: 11px; color: var(--text-muted); margin-top: 4px; margin-bottom: 10px;">
-                                Choose where the modal pulls score and popularity from on this browser</div>
+                                Choose which service should be used to display details about the animes</div>
                             <div class="settings-dropdown" id="stats-source-dropdown">
                                 <button id="stats-source-trigger" class="settings-dropdown-trigger" type="button"
                                     aria-expanded="false">
@@ -7196,7 +7205,8 @@
             <div id="search-modal" class="detail-modal override-theme" aria-hidden="true" inert>
                 <div class="modal-header" style="position:relative; z-index:2;">
                     <div class="form-title" id="search-modal-title" style="flex:1; text-align:left; color: #fff;">
-                        <span>Manual</span> Search</div>
+                        <span>Manual</span> Search
+                    </div>
                     <button class="modal-close" id="search-modal-close">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
