@@ -2265,8 +2265,13 @@ function addPopupAuditLogEntry(entry) {
 refreshAuditLog();
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes.auditLog) {
-        renderAuditLog(changes.auditLog.newValue || []);
+    if (areaName === 'local') {
+        if (changes.auditLog) {
+            renderAuditLog(changes.auditLog.newValue || []);
+        }
+        if (changes.mal_access_token || changes.anilist_access_token || changes.mal_username || changes.anilist_username) {
+            fetchAuthStates();
+        }
     }
 });
 

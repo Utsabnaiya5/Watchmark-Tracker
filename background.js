@@ -8631,6 +8631,62 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 anilist_connected: !!data.anilist_access_token,
                 anilist_username: data.anilist_username || "Linked"
             });
+
+            // Proactively fetch MAL username if missing/generic
+            if (data.mal_access_token && (!data.mal_username || data.mal_username === 'Linked')) {
+                fetch('https://api.myanimelist.net/v2/users/@me', {
+                    headers: { 'Authorization': `Bearer ${data.mal_access_token}` }
+                })
+                .then(async (r) => {
+                    if (r.status === 401 || r.status === 403) {
+                        await clearServiceAuth('mal');
+                    } else if (r.ok) {
+                        const userData = await r.json();
+                        if (userData && userData.name) {
+                            await chrome.storage.local.set({ mal_username: userData.name });
+                        }
+                    }
+                })
+                .catch(e => console.error("Proactive MAL username fetch failed:", e));
+            }
+
+            // Proactively fetch AniList username if missing/generic
+            if (data.anilist_access_token && (!data.anilist_username || data.anilist_username === 'Linked')) {
+                const query = `query { Viewer { name } }`;
+                fetch('https://graphql.anilist.co', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${data.anilist_access_token}`,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ query })
+                })
+                .then(async (r) => {
+                    if (r.status === 401 || r.status === 403) {
+                        await clearServiceAuth('anilist');
+                        return null;
+                    }
+                    return r.json();
+                })
+                .then(async (userData) => {
+                    if (userData) {
+                        if (userData.data?.Viewer?.name) {
+                            await chrome.storage.local.set({ anilist_username: userData.data.Viewer.name });
+                        } else if (Array.isArray(userData.errors)) {
+                            const isAuthError = userData.errors.some(error => {
+                                const message = String(error.message || '').toLowerCase();
+                                const status = Number(error.status || error.extensions?.status);
+                                return status === 401 || status === 403 || message.includes('unauthorized') || message.includes('invalid token') || message.includes('access token');
+                            });
+                            if (isAuthError) {
+                                await clearServiceAuth('anilist');
+                            }
+                        }
+                    }
+                })
+                .catch(e => console.error("Proactive AniList username fetch failed:", e));
+            }
         });
         return true;
     }
