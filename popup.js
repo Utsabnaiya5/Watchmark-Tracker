@@ -3000,7 +3000,7 @@ function renderSeasonalLineup(cache) {
         const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
         const platforms = media.streamingPlatforms || [];
         const useShort = platforms.length > 1;
-        const hasMarquee = platforms.length > 5;
+        const hasMarquee = platforms.length > 3;
         const platformIconsList = platforms.length > 0
             ? platforms.map((platform) => {
                 let iconUrl = platform.icon;
