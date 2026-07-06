@@ -891,7 +891,7 @@ function getThresholdLabel(value) {
     if (value === 100) return '100% of the episode';
     if (value === 50) return '50% of the episode';
     if (value === 0) return 'Instant';
-    return '80% of the episode';
+    return '80% of the episode (Recommended)';
 }
 
 function applyAutoCompletionUI(value) {
