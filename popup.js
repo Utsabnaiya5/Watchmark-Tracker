@@ -3000,7 +3000,11 @@ function renderSeasonalLineup(cache) {
         const cover = media.coverImage?.extraLarge || media.coverImage?.large || POSTER_PLACEHOLDER_LARGE;
         const platforms = media.streamingPlatforms || [];
         const useShort = platforms.length > 1;
-        const hasMarquee = platforms.length > 5;
+        const largeLogoKeys = ['hidive', 'prime', 'hulu'];
+        const largeLogosCount = platforms.filter(p => largeLogoKeys.includes(p?.key)).length;
+        const hasMarquee = platforms.length > 5 ||
+                           (largeLogosCount === 1 && platforms.length >= 4) ||
+                           (largeLogosCount >= 2);
         const platformIconsList = platforms.length > 0
             ? platforms.map((platform) => {
                 let iconUrl = platform.icon;
