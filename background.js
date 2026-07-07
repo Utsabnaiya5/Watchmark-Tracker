@@ -3738,7 +3738,8 @@ async function fetchCRSeasonMeta(seriesId, seasonId) {
         let foundCurrentSeason = false;
 
         for (let season of json.data) {
-            if (season.id === seasonId) {
+            const isMatch = season.id === seasonId || (Array.isArray(season.versions) && season.versions.some(v => v.guid === seasonId));
+            if (isMatch) {
                 targetTotal = season.number_of_episodes;
                 foundCurrentSeason = true;
             }
@@ -3751,6 +3752,16 @@ async function fetchCRSeasonMeta(seriesId, seasonId) {
                 total_eps: season.number_of_episodes,
                 calculated_offset: accumulatedOffset
             };
+            if (Array.isArray(season.versions)) {
+                for (let v of season.versions) {
+                    if (v.guid) {
+                        crSeriesMetaCache[`${seriesId}_${v.guid}`] = {
+                            total_eps: season.number_of_episodes,
+                            calculated_offset: accumulatedOffset
+                        };
+                    }
+                }
+            }
         }
 
         const finalMeta = crSeriesMetaCache[cacheKey] || null;
@@ -4764,7 +4775,7 @@ async function resolveCombinedSeasonOverflow(baseUniqueKey, baseAnimeData, rawSe
     return null;
 }
 
-function getSeasonLocalEpisodeCandidate(absEps, relEps, totalEps, crMetaData = null) {
+function getSeasonLocalEpisodeCandidate(absEps, relEps, totalEps, crMetaData = null, seriesId = null, seasonNum = null) {
     const absoluteEpisode = Number(absEps);
     const relativeEpisode = Number(relEps);
     const totalEpisodes = Number(totalEps);
@@ -4778,6 +4789,28 @@ function getSeasonLocalEpisodeCandidate(absEps, relEps, totalEps, crMetaData = n
         };
     }
 
+    if (Number.isFinite(absoluteEpisode) && seriesId && Number.isFinite(Number(seasonNum)) && Number(seasonNum) > 1) {
+        const prevSeasonNum = Number(seasonNum) - 1;
+        let prevEntry = null;
+        for (const [key, entry] of Object.entries(syncMemory || {})) {
+            if (entry && entry.cr_series_id === seriesId && Number(entry.cr_season_sequence) === prevSeasonNum) {
+                prevEntry = entry;
+                break;
+            }
+        }
+        if (prevEntry && Number.isFinite(Number(prevEntry.offset)) && Number.isFinite(Number(prevEntry.eps))) {
+            const successionOffset = Number(prevEntry.offset) + Number(prevEntry.eps);
+            const localEpisode = absoluteEpisode - successionOffset;
+            if (Number.isFinite(localEpisode) && localEpisode >= 0 && (!hasTotal || localEpisode <= totalEpisodes)) {
+                return {
+                    episode: localEpisode,
+                    offset: successionOffset,
+                    source: 'succession'
+                };
+            }
+        }
+    }
+
     const cmsOffset = Number(crMetaData?.calculated_offset);
     if (Number.isFinite(absoluteEpisode) && Number.isFinite(cmsOffset)) {
         const localEpisode = absoluteEpisode - cmsOffset;
@@ -4786,6 +4819,18 @@ function getSeasonLocalEpisodeCandidate(absEps, relEps, totalEps, crMetaData = n
                 episode: localEpisode,
                 offset: cmsOffset,
                 source: 'cms'
+            };
+        }
+    }
+
+    if (Number.isFinite(absoluteEpisode) && Number.isFinite(cmsOffset)) {
+        const diff = Math.abs(absoluteEpisode - cmsOffset);
+        if (diff <= 3) {
+            const adjustedOffset = Math.max(0, absoluteEpisode - 1);
+            return {
+                episode: absoluteEpisode - adjustedOffset,
+                offset: adjustedOffset,
+                source: 'cms-fuzzy'
             };
         }
     }
@@ -5220,7 +5265,7 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                             const totalEpsToUse = bestMatchIsAiring ? null : crMetaData?.total_eps;
 
                             if (crMetaData && totalEpsToUse) {
-                                const localCandidate = getSeasonLocalEpisodeCandidate(absEps, relEps, totalEpsToUse, crMetaData);
+                                const localCandidate = getSeasonLocalEpisodeCandidate(absEps, relEps, totalEpsToUse, crMetaData, rawSeriesId, seasonNum);
                                 if (localCandidate && activeEps > Number(totalEpsToUse || 0)) {
                                     activeEps = localCandidate.episode;
                                     relEps = localCandidate.episode;
@@ -5231,11 +5276,18 @@ async function resolveAnimeMatch(baseUniqueKey, rawSeries, seasonTitle, seasonNu
                             if (crMetaData) {
                                 sortedCandidates = executeSmartSort(candidates, crYear, { watchedAbs: absEps, watchedRel: relEps }, q.toLowerCase(), baseSq, sTitleClean, totalEpsToUse, seasonNum);
                                 bestMatch = sortedCandidates[0];
+                            }
 
-                                if (bestMatch?.episodes && activeEps > bestMatch.episodes) {
-                                    console.log(`[Sync Engine] Automated offset failed. Forcing manual override.`);
-                                    return { animeData: null, seriesId: baseUniqueKey, activeEps: activeEps, isSplinter: false };
-                                }
+                            if (bestMatch?.episodes && activeEps > bestMatch.episodes) {
+                                console.log(`[Sync Engine] Automated offset failed. Fallback to 0 progress.`);
+                                const animeTitle = bestMatch.title?.english || bestMatch.title?.romaji || rawSeries;
+                                broadcastToPopup("GLOBAL_TOAST", {
+                                    type: 'warning',
+                                    message: `Could not calculate episode number. Please set it manually for: ${animeTitle}`
+                                });
+                                activeEps = 0;
+                                relEps = 0;
+                                resolvedOffset = Number.isFinite(Number(absEps)) ? Number(absEps) : 0;
                             }
                         }
 
