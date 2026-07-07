@@ -38,3 +38,8 @@ watchmark-memory-*.json
 supabase/.branches/
 supabase/.temp/
 
+# AI/Agent configuration files (kept locally, ignored by Git)
+AGENTS.md
+GEMINI.md
+.agents/
+
